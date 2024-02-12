@@ -1,0 +1,131 @@
+import React, { useCallback, useRef } from 'react';
+import ReactFlow, {
+  Background,
+  Controls,
+  MiniMap,
+  ReactFlowProvider,
+  ReactFlowInstance
+} from 'reactflow';
+import { SourceBlock, TransformBlock, SinkBlock, GroupBlock } from '../blocks';
+import { usePipelineStore } from '../../stores/pipelineStore';
+import { VectorComponent } from '../../types';
+import { ComponentDefinition } from '../../data/componentDefinitions';
+
+const nodeTypes = {
+  source: SourceBlock,
+  transform: TransformBlock,
+  sink: SinkBlock,
+  group: GroupBlock,
+};
+
+export const PipelineCanvas: React.FC = () => {
+  const reactFlowWrapper = useRef<HTMLDivElement>(null);
+  const reactFlowInstance = useRef<ReactFlowInstance | null>(null);
+
+  const {
+    nodes,
+    edges,
+    onNodesChange,
+    onEdgesChange,
+    onConnect,
+    addComponent
+  } = usePipelineStore();
+
+  const onInit = useCallback((instance: ReactFlowInstance) => {
+    reactFlowInstance.current = instance;
+  }, []);
+
+  const onDragOver = useCallback((event: React.DragEvent) => {
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+  }, []);
+
+  const onDrop = useCallback((event: React.DragEvent) => {
+    event.preventDefault();
+
+    const reactFlowBounds = reactFlowWrapper.current?.getBoundingClientRect();
+    const data = event.dataTransfer.getData('application/reactflow');
+
+    if (!data || !reactFlowBounds || !reactFlowInstance.current) {
+      return;
+    }
+
+    try {
+      const { definition, id } = JSON.parse(data) as { definition: ComponentDefinition; id: string };
+      
+      const position = reactFlowInstance.current.project({
+        x: event.clientX - reactFlowBounds.left,
+        y: event.clientY - reactFlowBounds.top,
+      });
+
+      const component: VectorComponent = {
+        id,
+        type: definition.type,
+        subtype: definition.subtype,
+        name: `${definition.label} ${Date.now()}`,
+        position,
+        config: { ...definition.defaultConfig },
+        inputs: []
+      };
+
+      if (definition.subtype === 'route') {
+        component.outputs = Object.keys(definition.defaultConfig);
+      }
+
+      addComponent(component);
+    } catch (error) {
+      console.error('Error parsing dropped data:', error);
+    }
+  }, [addComponent]);
+
+  return (
+    <div className="flex-1 h-full" ref={reactFlowWrapper}>
+      <ReactFlow
+        nodes={nodes}
+        edges={edges}
+        onNodesChange={onNodesChange}
+        onEdgesChange={onEdgesChange}
+        onConnect={onConnect}
+        onInit={onInit}
+        onDrop={onDrop}
+        onDragOver={onDragOver}
+        nodeTypes={nodeTypes}
+        fitView
+        fitViewOptions={{
+          padding: 50,
+          minZoom: 0.1,
+          maxZoom: 2
+        }}
+        defaultViewport={{ x: 0, y: 0, zoom: 0.8 }}
+        attributionPosition="bottom-left"
+        className="bg-gray-50"
+      >
+        <Background color="#e5e7eb" gap={20} />
+        <Controls />
+        <MiniMap 
+          nodeColor={(node) => {
+            switch (node.type) {
+              case 'source':
+                return '#10b981';
+              case 'transform':
+                return node.data?.subtype === 'route' ? '#8b5cf6' : '#3b82f6';
+              case 'sink':
+                return '#ef4444';
+              default:
+                return '#6b7280';
+            }
+          }}
+          className="bg-white border border-gray-200 rounded-lg"
+        />
+      </ReactFlow>
+    </div>
+  );
+};
+
+export const PipelineCanvasWithProvider: React.FC = () => {
+  return (
+    <ReactFlowProvider>
+      <PipelineCanvas />
+    </ReactFlowProvider>
+  );
+};

@@ -1,0 +1,287 @@
+# Main Vector configuration for refactored pipeline
+# Global configuration
+data_dir = "/accord-logs/vector"
+
+[api]
+enabled = true
+address = "127.0.0.1:8686"
+playground = true
+
+[log_schema]
+host_key = "host"
+message_key = "message"
+source_type_key = "source_type"
+timestamp_key = "ts"
+
+# Groups for visual organization and subsystem identification
+[groups.debug_subsystem]
+type = "subsystem"
+match_type = "source,sink,transform,route"
+match_name = "*debug*"
+description = "Debug and troubleshooting pipeline components"
+
+[groups.logformatter]
+type = "service"
+match_type = "source,sink,transform,route"
+match_name = "*logformatter*"
+description = "External logformatter service with input sink and output source"
+
+
+# Sources
+# HTTP input from fluent-operator
+[sources.fluent_operator_input]
+type = "http_server"
+address = "0.0.0.0:22224"
+decoding.codec = "json"
+
+# Internal metrics for monitoring
+[sources.internal_metrics]
+type = "internal_metrics"
+scrape_interval_secs = 1
+
+# Transforms
+# Separate transforms to tag debug logs from different filter stages
+# Each transform handles debug output from a specific filter
+
+[transforms.tag_debug_from_fluent_input_debug]
+type = "remap"
+inputs = ["fluent_input_debug"]
+drop_on_error = false
+
+source = '''
+.labels.debug_stage = "fluent_input"
+'''
+
+[transforms.tag_debug_from_fluent_remap_debug]
+type = "remap"
+inputs = ["fluent_remap_debug"]
+drop_on_error = false
+
+source = '''
+.labels.debug_stage = "fluent_remap"
+'''
+
+[transforms.tag_debug_from_logformatter_output_debug]
+type = "remap"
+inputs = ["logformatter_output_debug"]
+drop_on_error = false
+
+source = '''
+.labels.debug_stage = "logformatter_output"
+'''
+
+[transforms.tag_debug_from_output_labels_debug]
+type = "remap"
+inputs = ["output_labels_debug"]
+drop_on_error = false
+
+source = '''
+.labels.debug_stage = "output_labels"
+'''
+
+# Collect all debug and dropped logs and add timestamp
+[transforms.collect_debug]
+type = "remap"
+inputs = [
+  "tag_debug_from_fluent_input_debug",
+  "tag_debug_from_fluent_remap_debug",
+  "tag_debug_from_logformatter_output_debug", 
+  "tag_debug_from_output_labels_debug"
+]
+drop_on_error = false
+
+source = '''
+.labels.debug_reason = "debug"
+
+# Process .log after logformatter
+if exists(.log) && is_object(.log) {
+  .original_message = encode_json(del(.log))
+
+} else {
+  .original_message = del(.message)
+}
+.message = "Debug message"
+.raw_event = encode_json(.)
+'''
+
+# Transform to tag dropped logs after routing
+# This transform processes dropped logs from the dropped route
+
+[transforms.tag_dropped_logs]
+type = "remap"
+inputs = [
+  "*.dropped"
+]
+drop_on_error = false
+
+source = '''
+# Tag dropped logs (no stage needed)
+.labels.debug_reason = "drop"
+# Preserve original message with prefix
+.original_message = string!(.message || .log || "")
+.message = "Dropped message"
+.raw_event = encode_json(.)
+'''
+
+# Transform to tag unmatched logs from routing
+# This transform processes logs that didn't match any routing conditions
+# Only enabled when debug.route_unmatched is true
+[transforms.tag_unmatched_logs]
+type = "remap"
+inputs = [
+  "*._unmatched"
+]
+drop_on_error = false
+
+source = '''
+
+# Tag unmatched logs (no stage needed)
+.labels.debug_reason = "unmatched"
+# Preserve original message with prefix
+.original_message = string!(.message || .log || "")
+.message = "Unmatched message"
+.raw_event = encode_json(.)
+'''
+
+# Set sink type for debug processing
+[transforms.set_debug_sink_type]
+inputs = [
+  "collect_debug", "tag_dropped_logs", "tag_unmatched_logs"
+]
+type = "remap"
+drop_on_error = false
+source = '''
+# Use current timestamp - not always possible to parse original timestamps  
+.ts = now()
+.sink_type = "loki_debug"
+'''
+
+# Prepare labels for debug sink using common labels.vrl
+[transforms.prepare_debug_labels]
+inputs = ["set_debug_sink_type"]
+type = "remap"
+file = "/vrl/labels.vrl"
+drop_on_error = true
+reroute_dropped = false
+
+
+# Process fluent-operator input - applies to all events
+[transforms.fluent_operator_remap]
+inputs = ["fluent_operator_input"]
+type = "remap"
+file = "/vrl/fluent-operator.vrl"
+drop_on_error = true
+reroute_dropped = true
+# Route events based on kubernetes labels
+[transforms.route_pipeline]
+inputs = ["fluent_operator_remap"]
+type = "route"
+route.logformatter = '.kubernetes.labels."logs.wargaming.io/logformatter" == "true" || .kubernetes.labels."log_format" == "json"'
+route.bypass = '.kubernetes.labels."logs.wargaming.io/logformatter" != "true" && .kubernetes.labels."log_format" != "json"'
+
+# Filter debug events based on parsed JSON message (before fluent-operator processing)
+[transforms.fluent_input_debug]
+inputs = ["fluent_operator_input"]
+type = "filter"
+condition = '''
+  # Parse the JSON message to access kubernetes labels
+  parsed_msg = parse_json(.message) ?? {}
+  parsed_msg.kubernetes.labels."logs.wargaming.io/debug" == "true"
+'''
+
+# Filter processed fluent-operator logs through debug system (before routing to logformatter)
+[transforms.fluent_remap_debug]
+inputs = ["fluent_operator_remap"]
+type = "filter"
+condition = '.kubernetes.labels."logs.wargaming.io/debug" == "true"'
+
+# Filter logformatter output through debug system
+[transforms.logformatter_output_debug]
+inputs = ["logformatter_output"]
+type = "filter"
+condition = '''
+  # Parse the JSON message to access kubernetes labels
+  parsed_msg = parse_json(.message) ?? {}
+  parsed_msg.kubernetes.labels."logs.wargaming.io/debug" == "true"
+'''
+
+# Filter processed logs through debug system after label preparation
+[transforms.output_labels_debug]
+inputs = ["output_labels"]
+type = "filter"
+condition = '.kubernetes.labels."logs.wargaming.io/debug" == "true"'
+# Unified output preparation with timestamp correction for both logformatter and bypass pipelines
+[transforms.prepare_output]
+inputs = ["route_pipeline.bypass", "logformatter_output"]
+type = "remap"
+file = "/vrl/ts.vrl"
+drop_on_error = true
+reroute_dropped = false
+
+# Set sink type for normal output processing
+[transforms.set_output_sink_type]
+inputs = ["prepare_output"]
+type = "remap"
+drop_on_error = false
+source = '.sink_type = "loki"'
+
+# Prepare labels for output
+[transforms.output_labels]
+inputs = ["set_output_sink_type"]
+type = "remap"
+file = "/vrl/labels.vrl"
+drop_on_error = true
+reroute_dropped = false
+
+# Logformatter communication - send to external service and receive back
+[sinks.send_to_logformatter]
+type = "socket"
+inputs = ["route_pipeline.logformatter"]
+address = "${LOGFORMATTER_FMT_INPUT_SERVICE_ADDR}"
+mode = "tcp"
+encoding.codec = "json"
+
+# Receive formatted logs from logformatter service
+[sources.logformatter_output]
+type = "socket"
+address = "0.0.0.0:22226"
+mode = "tcp"
+
+# Sinks
+# Loki debug sink for storing dropped logs and debug logs
+# This sink sends tagged debug/dropped logs to a Loki instance
+# for troubleshooting pipeline issues
+
+[sinks.loki_debug]
+type = "loki"
+inputs = ["prepare_debug_labels"]
+endpoint = "http://accord-toolset-loki-gateway.accord-toolset:80"
+
+encoding.codec = "json"
+encoding.timestamp_format = "rfc3339"
+buffer.max_events = 5000
+
+[sinks.loki_debug.labels]
+"*" = "{{ labels }}"
+[sinks.loki_debug.structured_metadata]
+"*" = "{{ structured_metadata }}"
+# Remote Loki sinks with shared labels template
+
+# Namespace filtering for remote Loki
+
+# Remote Loki (all logs)
+[sinks.remote_loki_all]
+type = "loki"
+endpoint = "http://accord-toolset-loki-gateway.accord-toolset:80"
+encoding.codec = "json"
+inputs = ["output_labels"]
+buffer.max_events = 5000
+[sinks.remote_loki_all.labels]
+"*" = "{{ labels }}"
+[sinks.remote_loki_all.structured_metadata]
+"*" = "{{ structured_metadata }}"
+# Prometheus metrics export
+[sinks.prometheus_metrics]
+type = "prometheus_exporter"
+inputs = ["internal_metrics"]
+address = "0.0.0.0:9090"

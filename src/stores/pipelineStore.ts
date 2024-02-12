@@ -1,0 +1,280 @@
+import { create } from 'zustand';
+import type { VectorComponent, VectorConnection, VectorPipeline, GlobalConfig, VectorGroup } from '../types/vector';
+import { Node, Edge, addEdge, Connection, applyNodeChanges, applyEdgeChanges, NodeChange, EdgeChange, MarkerType } from 'reactflow';
+import { groupComponents } from '../utils/groupUtils';
+
+interface PipelineState {
+  // React Flow state
+  nodes: Node[];
+  edges: Edge[];
+  
+  // Vector pipeline state
+  components: VectorComponent[];
+  connections: VectorConnection[];
+  groups: VectorGroup[];
+  global: GlobalConfig;
+  
+  // UI state
+  selectedComponent: VectorComponent | null;
+  
+  // Actions
+  setNodes: (nodes: Node[]) => void;
+  setEdges: (edges: Edge[]) => void;
+  onNodesChange: (changes: NodeChange[]) => void;
+  onEdgesChange: (changes: EdgeChange[]) => void;
+  onConnect: (connection: Connection) => void;
+  
+  addComponent: (component: VectorComponent) => void;
+  updateComponent: (id: string, updates: Partial<VectorComponent>) => void;
+  deleteComponent: (id: string) => void;
+  selectComponent: (component: VectorComponent | null) => void;
+  
+  setGlobalConfig: (config: GlobalConfig) => void;
+  
+  // Pipeline operations
+  loadPipeline: (pipeline: VectorPipeline) => void;
+  exportPipeline: () => VectorPipeline;
+  clearPipeline: () => void;
+}
+
+const convertComponentToNode = (component: VectorComponent): Node => ({
+  id: component.id,
+  type: component.type,
+  position: component.position,
+  data: {
+    component,
+    label: component.name,
+    subtype: component.subtype,
+    inputs: component.inputs,
+    outputs: component.outputs
+  }
+});
+
+const convertConnectionToEdge = (connection: VectorConnection): Edge => ({
+  id: connection.id,
+  source: connection.source,
+  target: connection.target,
+  sourceHandle: connection.sourceHandle,
+  targetHandle: connection.targetHandle,
+  type: 'smoothstep',
+  markerEnd: {
+    type: MarkerType.ArrowClosed,
+    width: 20,
+    height: 20,
+    color: '#374151',
+  },
+  style: {
+    strokeWidth: 2,
+    stroke: '#374151',
+  }
+});
+
+const convertGroupToNode = (group: VectorGroup): Node => ({
+  id: `group-${group.id}`,
+  type: 'group',
+  position: group.position || { x: 0, y: 0 },
+  data: { group },
+  style: {
+    width: group.size?.width || 400,
+    height: group.size?.height || 300,
+    zIndex: -1,
+  },
+  selectable: true,
+  draggable: true,
+});
+
+export const usePipelineStore = create<PipelineState>((set, get) => ({
+  // Initial state
+  nodes: [],
+  edges: [],
+  components: [],
+  connections: [],
+  groups: [],
+  global: {},
+  selectedComponent: null,
+
+  // React Flow actions
+  setNodes: (nodes) => set({ nodes }),
+  setEdges: (edges) => set({ edges }),
+  
+  onNodesChange: (changes) => {
+    const { nodes, components } = get();
+    const updatedNodes = applyNodeChanges(changes, nodes);
+    
+    // Sync position changes back to components
+    const updatedComponents = components.map(component => {
+      const node = updatedNodes.find(n => n.id === component.id);
+      if (node && node.position) {
+        return { ...component, position: node.position };
+      }
+      return component;
+    });
+    
+    set({ nodes: updatedNodes, components: updatedComponents });
+  },
+  
+  onEdgesChange: (changes) => {
+    const { edges } = get();
+    set({ edges: applyEdgeChanges(changes, edges) });
+  },
+  
+  onConnect: (connection) => {
+    const { edges } = get();
+    const newEdge = {
+      ...connection,
+      id: `${connection.source}-${connection.target}`,
+      type: 'smoothstep',
+      markerEnd: {
+        type: MarkerType.ArrowClosed,
+        width: 20,
+        height: 20,
+        color: '#374151',
+      },
+      style: {
+        strokeWidth: 2,
+        stroke: '#374151',
+      }
+    } as Edge;
+    
+    const updatedEdges = addEdge(newEdge, edges);
+    
+    // Create vector connection
+    const vectorConnection: VectorConnection = {
+      id: newEdge.id,
+      source: connection.source!,
+      target: connection.target!,
+      sourceHandle: connection.sourceHandle || undefined,
+      targetHandle: connection.targetHandle || undefined
+    };
+    
+    const { connections } = get();
+    set({ 
+      edges: updatedEdges,
+      connections: [...connections, vectorConnection]
+    });
+  },
+
+  // Component management
+  addComponent: (component) => {
+    const { components, nodes } = get();
+    const newComponents = [...components, component];
+    const newNodes = [...nodes, convertComponentToNode(component)];
+    
+    set({ 
+      components: newComponents,
+      nodes: newNodes
+    });
+  },
+
+  updateComponent: (id, updates) => {
+    const { components, nodes } = get();
+    const updatedComponents = components.map(c => 
+      c.id === id ? { ...c, ...updates } : c
+    );
+    const updatedNodes = nodes.map(n => 
+      n.id === id ? { ...n, data: { ...n.data, component: { ...n.data.component, ...updates } } } : n
+    );
+    
+    set({ 
+      components: updatedComponents,
+      nodes: updatedNodes
+    });
+  },
+
+  deleteComponent: (id) => {
+    const { components, nodes, edges, connections } = get();
+    const filteredComponents = components.filter(c => c.id !== id);
+    const filteredNodes = nodes.filter(n => n.id !== id);
+    const filteredEdges = edges.filter(e => e.source !== id && e.target !== id);
+    const filteredConnections = connections.filter(c => c.source !== id && c.target !== id);
+    
+    set({ 
+      components: filteredComponents,
+      nodes: filteredNodes,
+      edges: filteredEdges,
+      connections: filteredConnections,
+      selectedComponent: null
+    });
+  },
+
+  selectComponent: (component) => set({ selectedComponent: component }),
+
+  setGlobalConfig: (config) => set({ global: config }),
+
+  // Pipeline operations
+  loadPipeline: (pipeline) => {
+    // Create component nodes (positions are already calculated by layout algorithm)
+    const componentNodes = pipeline.components.map(convertComponentToNode);
+    
+    // Create group nodes (positions and sizes are already calculated by layout algorithm)
+    const groupNodes = pipeline.groups.map(convertGroupToNode);
+    
+    // Re-group components to find parent relationships
+    const groupedComponents = groupComponents(pipeline.components, pipeline.groups);
+    
+    // Set parent-child relationships for grouped components
+    const nodesWithParents = componentNodes.map(node => {
+      const component = pipeline.components.find(c => c.id === node.id);
+      if (component) {
+        // Find which group this component belongs to
+        const parentGroup = pipeline.groups.find(group => {
+          const components = groupedComponents[group.id];
+          return components.some(c => c.id === component.id);
+        });
+        
+        if (parentGroup) {
+          return {
+            ...node,
+            parentId: `group-${parentGroup.id}`,
+            extent: 'parent' as const,
+            position: {
+              x: component.position.x - (parentGroup.position?.x || 0),
+              y: component.position.y - (parentGroup.position?.y || 0)
+            }
+          };
+        }
+      }
+      return node;
+    });
+    
+    const edges = pipeline.connections.map(convertConnectionToEdge);
+    const allNodes = [...groupNodes, ...nodesWithParents];
+    
+    console.log('=== PIPELINE STORE LOADING ===');
+    console.log('Components loaded:', pipeline.components.length);
+    console.log('Groups loaded:', pipeline.groups.length);
+    console.log('Total React Flow nodes:', allNodes.length);
+    
+    set({
+      components: pipeline.components,
+      connections: pipeline.connections,
+      groups: pipeline.groups,
+      global: pipeline.global,
+      nodes: allNodes,
+      edges,
+      selectedComponent: null
+    });
+  },
+
+  exportPipeline: () => {
+    const { components, connections, groups, global } = get();
+    return {
+      components,
+      connections,
+      groups,
+      global
+    };
+  },
+
+  clearPipeline: () => {
+    set({
+      nodes: [],
+      edges: [],
+      components: [],
+      connections: [],
+      groups: [],
+      global: {},
+      selectedComponent: null
+    });
+  }
+}));
