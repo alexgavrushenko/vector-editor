@@ -23,7 +23,7 @@ export const convertTomlToGraph = (parsed: TomlConfig): { components: VectorComp
         type: 'source',
         subtype: config.type,
         name,
-        position: { x: 0, y: 0 }
+        position: { x: 0, y: 0 },
         config: { ...config },
         inputs: []
       };
@@ -42,7 +42,7 @@ export const convertTomlToGraph = (parsed: TomlConfig): { components: VectorComp
         type: 'transform',
         subtype: config.type,
         name,
-        position: { x: 0, y: 0 }
+        position: { x: 0, y: 0 },
         config: { ...config },
         inputs
       };
@@ -75,7 +75,7 @@ export const convertTomlToGraph = (parsed: TomlConfig): { components: VectorComp
         type: 'sink',
         subtype: config.type,
         name,
-        position: { x: 0, y: 0 }
+        position: { x: 0, y: 0 },
         config: { ...config },
         inputs
       };
