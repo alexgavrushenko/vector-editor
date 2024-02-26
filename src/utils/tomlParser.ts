@@ -48,7 +48,8 @@ export const parseVectorToml = async (tomlContent: string): Promise<VectorPipeli
           match_name: config.match_name,
           description: config.description,
           position: { x: 0, y: 0 },
-          size: { width: 400, height: 300 }
+          size: { width: 400, height: 300 },
+          links: config.links || []
         });
       });
     }
@@ -96,7 +97,8 @@ export const generateVectorToml = (pipeline: VectorPipeline): string => {
     log_schema: pipeline.global.log_schema,
     sources: {},
     transforms: {},
-    sinks: {}
+    sinks: {},
+    groups: {}
   };
 
   // Group components by type
@@ -160,6 +162,27 @@ export const generateVectorToml = (pipeline: VectorPipeline): string => {
     }
 
     tomlConfig.sinks![component.name] = config;
+  });
+
+  // Generate groups
+  pipeline.groups.forEach(group => {
+    if (group.name !== 'Global' && group.id !== 'Global') {
+      const groupConfig: any = {
+        type: group.type,
+        match_type: group.match_type,
+        match_name: group.match_name
+      };
+
+      if (group.description) {
+        groupConfig.description = group.description;
+      }
+
+      if (group.links && group.links.length > 0) {
+        groupConfig.links = group.links;
+      }
+
+      tomlConfig.groups![group.name] = groupConfig;
+    }
   });
 
   try {

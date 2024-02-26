@@ -26,6 +26,11 @@ match_type = "source,sink,transform,route"
 match_name = "*logformatter*"
 description = "External logformatter service with input sink and output source"
 
+  [[groups.logformatter.links]]
+  from = "send_to_logformatter"
+  to = "logformatter_output"
+  type = "external pipeline"
+
 
 # Sources
 # HTTP input from fluent-operator
