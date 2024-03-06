@@ -1,5 +1,5 @@
 import type { VectorComponent, VectorConnection, VectorGroup } from '../types/vector';
-import { groupComponents, calculateGroupBounds } from './groupUtils';
+import { groupComponents } from './groupUtils';
 
 interface LayoutNode {
   component: VectorComponent;
@@ -28,19 +28,37 @@ const calculateDepth = (
   
   // BFS to calculate depths
   const queue: { id: string; depth: number }[] = sources.map(s => ({ id: s.id, depth: 0 }));
+  console.log('Starting BFS with sources:', sources.map(s => `${s.name}:0`));
   
   while (queue.length > 0) {
     const { id, depth } = queue.shift()!;
     
-    if (visited.has(id)) continue;
+    // Always update depth to maximum seen so far (to handle components with multiple inputs)
+    const currentDepth = depths.get(id) || 0;
+    const newDepth = Math.max(currentDepth, depth);
+    
+    if (visited.has(id) && depths.get(id)! >= newDepth) {
+      continue; // Skip if already processed with higher or equal depth
+    }
+    
     visited.add(id);
-    depths.set(id, depth);
+    depths.set(id, newDepth);
+    console.log(`Set depth: ${id} = ${newDepth} (was ${currentDepth})`);
     
     // Find all components that this one outputs to
     const outputConnections = connections.filter(conn => conn.source === id);
+    console.log(`  Output connections from ${id}:`, outputConnections.map(c => `${c.source}->${c.target}${c.sourceHandle ? '.' + c.sourceHandle : ''}`));
+    
     for (const conn of outputConnections) {
-      if (!visited.has(conn.target)) {
-        queue.push({ id: conn.target, depth: depth + 1 });
+      const targetCurrentDepth = depths.get(conn.target) || 0;
+      const targetNewDepth = newDepth + 1;
+      
+      // Always add to queue if we can increase the target's depth
+      if (targetNewDepth > targetCurrentDepth) {
+        console.log(`  Queuing: ${conn.target} with depth ${targetNewDepth} (current: ${targetCurrentDepth})`);
+        queue.push({ id: conn.target, depth: targetNewDepth });
+      } else {
+        console.log(`  Skipping: ${conn.target} already has depth ${targetCurrentDepth} >= ${targetNewDepth}`);
       }
     }
   }
@@ -84,7 +102,9 @@ const calculateDepth = (
                   const currentTargetDepth = depths.get(conn.target) || 0;
                   const newTargetDepth = depth + 1;
                   
+                  // Always propagate if new depth is higher
                   if (newTargetDepth > currentTargetDepth) {
+                    console.log(`  Propagating depth: ${conn.target} from ${currentTargetDepth} to ${newTargetDepth}`);
                     depths.set(conn.target, newTargetDepth);
                     queue.push({ id: conn.target, depth: newTargetDepth });
                   }
@@ -102,6 +122,15 @@ const calculateDepth = (
   });
   
   console.log('Final calculated depths after group links:', Array.from(depths.entries()));
+  
+  // Debug specific components
+  const debugComponents = ['prepare_output', 'logformatter_output', 'send_to_logformatter'];
+  debugComponents.forEach(comp => {
+    if (depths.has(comp)) {
+      console.log(`Depth debug - ${comp}: ${depths.get(comp)}`);
+    }
+  });
+  
   return depths;
 };
 
@@ -178,7 +207,7 @@ const calculateRows = (
     
     if (isServiceGroup) {
       // For service groups, maintain global depth but ensure sink comes before source visually
-      sortedComps.forEach((comp, index) => {
+      sortedComps.forEach((comp) => {
         const globalDepth = depths.get(comp.id) || 0;
         nodes.push({
           component: comp,
@@ -206,7 +235,7 @@ const calculateRows = (
           currentRow++;
         } else {
           // Multiple outputs - create multiple entries
-          Array.from(uniqueTargets).forEach((target, outputIndex) => {
+          Array.from(uniqueTargets).forEach((_, outputIndex) => {
             nodes.push({
               component: comp,
               depth,
@@ -416,7 +445,7 @@ const alignGroups = (
   globalDepths: Map<string, number>
 ): VectorGroup[] => {
   const GROUP_VERTICAL_SPACING = 200;
-  const DEPTH_HORIZONTAL_SPACING = 400;
+  const DEPTH_HORIZONTAL_SPACING = 300; // Match component COLUMN_WIDTH
   
   // Categorize groups
   const globalGroup = groups.find(g => g.name === 'Global' || g.id === 'Global');
@@ -463,6 +492,20 @@ const alignGroups = (
     const minDepth = calculateGroupMinDepth(groupComponents, globalDepths, group.type);
     const groupX = minDepth * DEPTH_HORIZONTAL_SPACING;
     const outgoing = countGroupOutgoingConnections(groupComponents, connections);
+    
+    // Debug logformatter group positioning
+    if (group.name === 'logformatter') {
+      console.log(`=== LOGFORMATTER GROUP DEBUG ===`);
+      console.log('Group components:', groupComponents.map(c => ({ 
+        name: c.name, 
+        type: c.type, 
+        depth: globalDepths.get(c.id) 
+      })));
+      console.log('Calculated minDepth:', minDepth);
+      console.log('DEPTH_HORIZONTAL_SPACING:', DEPTH_HORIZONTAL_SPACING);
+      console.log('Calculated groupX:', groupX);
+      console.log('Expected column (groupX/300):', groupX / 300);
+    }
     
     alignedGroups.push({
       ...group,
@@ -516,7 +559,34 @@ const layoutGroupComponents = async (
   
   console.log('Group internal connections:', groupConnections.length);
   
-  // Use global depths instead of recalculating within group
+  // For service groups, use relative positioning within the group
+  if (groupInfo.type === 'service') {
+    console.log('Service group - using relative positioning within group');
+    
+    // Sort components by their global depth to maintain pipeline order
+    const sortedComponents = groupComponents.sort((a, b) => {
+      const aDepth = globalDepths.get(a.id) || 0;
+      const bDepth = globalDepths.get(b.id) || 0;
+      return aDepth - bDepth;
+    });
+    
+    // Position components horizontally with relative spacing
+    const positionedComponents = sortedComponents.map((component, index) => ({
+      ...component,
+      position: {
+        x: index * 300, // 300px spacing between components
+        y: 0 // All at same Y level for service groups
+      }
+    }));
+    
+    console.log(`Service group ${groupInfo.name} positioned components:`, 
+      positionedComponents.map(c => ({ name: c.name, pos: c.position, globalDepth: globalDepths.get(c.id) }))
+    );
+    
+    return positionedComponents;
+  }
+  
+  // Use global depths for non-service groups
   console.log('Using global depths for group layout:', 
     groupComponents.map(c => ({ name: c.name, globalDepth: globalDepths.get(c.id) || 0 }))
   );

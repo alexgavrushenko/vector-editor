@@ -4,12 +4,14 @@ import { PipelineCanvasWithProvider } from './components/canvas/PipelineCanvas';
 import { ConfigEditor } from './components/editors/ConfigEditor';
 import { usePipelineStore } from './stores/pipelineStore';
 import { parseVectorToml, generateVectorToml } from './utils/tomlParser';
-import { arrangeComponents } from './utils/layoutUtils';
+import { arrangeComponents, arrangeComponentsWithGroupsAndAlgorithm } from './utils/layoutUtils';
 import { arrangeComponentsSimpleGroups } from './utils/simpleGroupLayout';
+import { arrangeComponentsDepthBased } from './utils/depthBasedLayout';
 
 function App() {
   const { loadPipeline, exportPipeline, clearPipeline, components, connections, groups } = usePipelineStore();
   const [importError, setImportError] = useState<string | null>(null);
+  const [selectedLayout, setSelectedLayout] = useState<string>('depth-based');
 
   const handleImportToml = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -70,29 +72,66 @@ function App() {
 
   const handleAutoLayout = async () => {
     try {
-      console.log('=== AUTO LAYOUT BUTTON CLICKED ===');
-      console.log('Components:', components.length, 'Groups:', groups.length);
+      console.log('=== AUTO LAYOUT TRIGGERED ===');
+      console.log('Algorithm:', selectedLayout, 'Components:', components.length, 'Groups:', groups.length);
       
-      if (groups.length > 0) {
-        console.log('Using group-aware layout...');
-        const { components: arrangedComponents, groups: arrangedGroups } = 
-          await arrangeComponentsSimpleGroups(components, connections, groups);
-        
-        const pipeline = exportPipeline();
-        loadPipeline({
-          ...pipeline,
-          components: arrangedComponents,
-          groups: arrangedGroups
-        });
-      } else {
-        console.log('Using standard ELK layout...');
-        const arrangedComponents = await arrangeComponents(components, connections);
-        const pipeline = exportPipeline();
-        loadPipeline({
-          ...pipeline,
-          components: arrangedComponents
-        });
+      let arrangedComponents: any;
+      let arrangedGroups: any = null;
+      
+      switch (selectedLayout) {
+        case 'depth-based':
+          console.log('Using depth-based layout with groups...');
+          const result = await arrangeComponentsDepthBased(components, connections, groups);
+          arrangedComponents = result.components;
+          arrangedGroups = result.groups;
+          break;
+          
+        case 'simple-groups':
+          console.log('Using simple group layout...');
+          const simpleResult = await arrangeComponentsSimpleGroups(components, connections, groups);
+          arrangedComponents = simpleResult.components;
+          arrangedGroups = simpleResult.groups;
+          break;
+          
+        case 'elk-layered':
+          console.log('Using ELK layered layout with groups...');
+          const layeredResult = await arrangeComponentsWithGroupsAndAlgorithm(components, connections, groups, 'layered');
+          arrangedComponents = layeredResult.components;
+          arrangedGroups = layeredResult.groups;
+          break;
+          
+        case 'elk-force':
+          console.log('Using ELK force layout with groups...');
+          const forceResult = await arrangeComponentsWithGroupsAndAlgorithm(components, connections, groups, 'force');
+          arrangedComponents = forceResult.components;
+          arrangedGroups = forceResult.groups;
+          break;
+          
+        case 'elk-stress':
+          console.log('Using ELK stress layout with groups...');
+          const stressResult = await arrangeComponentsWithGroupsAndAlgorithm(components, connections, groups, 'stress');
+          arrangedComponents = stressResult.components;
+          arrangedGroups = stressResult.groups;
+          break;
+          
+        case 'elk-mrtree':
+          console.log('Using ELK Mr. Tree layout with groups...');
+          const mrtreeResult = await arrangeComponentsWithGroupsAndAlgorithm(components, connections, groups, 'mrtree');
+          arrangedComponents = mrtreeResult.components;
+          arrangedGroups = mrtreeResult.groups;
+          break;
+          
+        default:
+          console.log('Using default ELK layered layout...');
+          arrangedComponents = await arrangeComponents(components, connections);
       }
+      
+      const pipeline = exportPipeline();
+      loadPipeline({
+        ...pipeline,
+        components: arrangedComponents,
+        groups: arrangedGroups || groups
+      });
     } catch (error) {
       console.error('Auto layout failed:', error);
     }
@@ -206,13 +245,27 @@ function App() {
             </button>
             
             {/* Auto Layout */}
-            <button
-              onClick={handleAutoLayout}
-              className="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition-colors"
-              disabled={components.length === 0}
-            >
-              Auto Layout
-            </button>
+            <div className="flex gap-2 items-center">
+              <select
+                value={selectedLayout}
+                onChange={(e) => setSelectedLayout(e.target.value)}
+                className="bg-white border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              >
+                <option value="depth-based">Depth-Based (Groups)</option>
+                <option value="simple-groups">Simple Groups</option>
+                <option value="elk-layered">ELK Layered</option>
+                <option value="elk-force">ELK Force</option>
+                <option value="elk-stress">ELK Stress</option>
+                <option value="elk-mrtree">ELK Mr. Tree</option>
+              </select>
+              <button
+                onClick={handleAutoLayout}
+                className="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition-colors"
+                disabled={components.length === 0}
+              >
+                Apply Layout
+              </button>
+            </div>
             
             {/* Export ELK JSON */}
             <button
