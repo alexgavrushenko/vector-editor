@@ -240,7 +240,32 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
       return node;
     });
     
-    const edges = pipeline.connections.map(convertConnectionToEdge);
+    // Assign target handles for multiple input components
+    const connectionsWithHandles = pipeline.connections.map(connection => {
+      const targetComponent = pipeline.components.find(c => c.id === connection.target);
+      if (targetComponent && targetComponent.inputs && targetComponent.inputs.length > 1) {
+        // Find the index of this connection's source in the target's inputs array
+        const inputIndex = targetComponent.inputs.findIndex(input => {
+          // Handle route connections (e.g., "route_pipeline.bypass")
+          if (input.includes('.')) {
+            const [sourceId, sourceHandle] = input.split('.');
+            return sourceId === connection.source && sourceHandle === connection.sourceHandle;
+          }
+          // Handle regular connections
+          return input === connection.source;
+        });
+        
+        if (inputIndex >= 0) {
+          return {
+            ...connection,
+            targetHandle: `input-${inputIndex}`
+          };
+        }
+      }
+      return connection;
+    });
+    
+    const edges = connectionsWithHandles.map(convertConnectionToEdge);
     const allNodes = [...groupNodes, ...nodesWithParents];
     
     console.log('=== PIPELINE STORE LOADING ===');

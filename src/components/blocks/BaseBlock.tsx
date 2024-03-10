@@ -48,13 +48,34 @@ export const BaseBlock: React.FC<BaseBlockProps> = ({ data, selected }) => {
       `}
       onClick={handleClick}
     >
-      {/* Input handle */}
+      {/* Input handles - multiple ports for components with multiple inputs */}
       {component.type !== 'source' && (
-        <Handle
-          type="target"
-          position={Position.Left}
-          className="w-3 h-3 bg-gray-400 border-white border-2"
-        />
+        <>
+          {component.inputs && component.inputs.length > 1 ? (
+            // Multiple input ports
+            component.inputs.map((input, index) => (
+              <Handle
+                key={`input-${index}`}
+                type="target"
+                position={Position.Left}
+                id={`input-${index}`}
+                className="w-2 h-2 bg-gray-400 border-white border"
+                style={{
+                  top: 15 + index * 15,
+                  left: -4
+                }}
+                title={`Input: ${input}`}
+              />
+            ))
+          ) : (
+            // Single input port
+            <Handle
+              type="target"
+              position={Position.Left}
+              className="w-3 h-3 bg-gray-400 border-white border-2"
+            />
+          )}
+        </>
       )}
       
       {/* Main content - single colored bar with name and type */}
