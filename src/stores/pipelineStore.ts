@@ -38,6 +38,7 @@ interface PipelineState {
   
   // Utility functions
   getComponentDepth: (componentId: string) => number;
+  getComponentZ: (componentId: string) => number;
 }
 
 const convertComponentToNode = (component: VectorComponent): Node => ({
@@ -387,5 +388,118 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
     });
     
     return depths.get(componentId) || 0;
+  },
+
+  getComponentZ: (componentId: string) => {
+    const { components, connections, groups } = get();
+    
+    // Calculate depths first (needed for z calculation)
+    const depths = new Map<string, number>();
+    const visited = new Set<string>();
+    
+    const sources = components.filter(comp => 
+      !connections.some(conn => conn.target === comp.id)
+    );
+    
+    console.log('=== DEPTH CALCULATION DEBUG ===');
+    console.log('Sources found:', sources.map(s => s.name));
+    console.log('Total components:', components.length);
+    console.log('Total connections:', connections.length);
+    
+    const queue: { id: string; depth: number }[] = sources.map(s => ({ id: s.id, depth: 0 }));
+    
+    while (queue.length > 0) {
+      const { id, depth } = queue.shift()!;
+      
+      const currentDepth = depths.get(id) || 0;
+      const newDepth = Math.max(currentDepth, depth);
+      
+      if (visited.has(id) && depths.get(id)! >= newDepth) {
+        continue;
+      }
+      
+      visited.add(id);
+      depths.set(id, newDepth);
+      
+      const outputConnections = connections.filter(conn => conn.source === id);
+      for (const conn of outputConnections) {
+        const targetCurrentDepth = depths.get(conn.target) || 0;
+        const targetNewDepth = newDepth + 1;
+        
+        if (targetNewDepth > targetCurrentDepth) {
+          queue.push({ id: conn.target, depth: targetNewDepth });
+        }
+      }
+    }
+    
+    // Handle external pipeline links
+    groups.forEach(group => {
+      if (group.links) {
+        group.links.forEach(link => {
+          if (link.type === 'external pipeline') {
+            const fromDepth = depths.get(link.from);
+            if (fromDepth !== undefined) {
+              const requiredToDepth = fromDepth + 1;
+              const toDepth = depths.get(link.to) || 0;
+              if (requiredToDepth > toDepth) {
+                depths.set(link.to, requiredToDepth);
+              }
+            }
+          }
+        });
+      }
+    });
+    
+    // Calculate z-values
+    const zValues = new Map<string, number>();
+    const zVisited = new Set<string>();
+    
+    const componentsByDepth = components.sort((a, b) => {
+      const aDepth = depths.get(a.id) || 0;
+      const bDepth = depths.get(b.id) || 0;
+      return aDepth - bDepth;
+    });
+    
+    const calculateZRecursive = (compId: string): number => {
+      if (zVisited.has(compId)) {
+        return zValues.get(compId) || 0;
+      }
+      
+      zVisited.add(compId);
+      
+      const component = components.find(c => c.id === compId);
+      if (!component) {
+        zValues.set(compId, 0);
+        return 0;
+      }
+      
+      const componentDepth = depths.get(compId) || 0;
+      const inputConnections = connections.filter(conn => conn.target === compId);
+      
+      if (inputConnections.length === 0) {
+        zValues.set(compId, 0);
+        return 0;
+      }
+      
+      const inputZValues = inputConnections.map(conn => calculateZRecursive(conn.source));
+      const maxInputZ = Math.max(...inputZValues, 0);
+      
+      // Check if any input has depth < (component depth - 1) - indicates skipping pipeline stages
+      const hasSkippedInput = inputConnections.some(conn => {
+        const inputDepth = depths.get(conn.source) || 0;
+        return inputDepth < (componentDepth - 1);
+      });
+      
+      const z = maxInputZ + (hasSkippedInput ? 1 : 0);
+      
+      zValues.set(compId, z);
+      return z;
+    };
+    
+    componentsByDepth.forEach(component => {
+      calculateZRecursive(component.id);
+    });
+    
+    return zValues.get(componentId) || 0;
   }
 }));

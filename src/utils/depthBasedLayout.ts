@@ -4,6 +4,7 @@ import { groupComponents } from './groupUtils';
 interface LayoutNode {
   component: VectorComponent;
   depth: number;
+  z: number;
   row: number;
   column: number;
 }
@@ -135,13 +136,85 @@ const calculateDepth = (
 };
 
 /**
+ * Calculate z-index for vertical positioning within same depth
+ * z = max(z_of_inputs_recursive) + (any input has depth < own_depth-1 ? 1 : 0)
+ */
+const calculateZ = (
+  components: VectorComponent[],
+  connections: VectorConnection[],
+  depths: Map<string, number>
+): Map<string, number> => {
+  const zValues = new Map<string, number>();
+  const visited = new Set<string>();
+  
+  // Sort components by depth to process in order
+  const componentsByDepth = components.sort((a, b) => {
+    const aDepth = depths.get(a.id) || 0;
+    const bDepth = depths.get(b.id) || 0;
+    return aDepth - bDepth;
+  });
+  
+  const calculateZRecursive = (componentId: string): number => {
+    if (visited.has(componentId)) {
+      return zValues.get(componentId) || 0;
+    }
+    
+    visited.add(componentId);
+    
+    const component = components.find(c => c.id === componentId);
+    if (!component) {
+      zValues.set(componentId, 0);
+      return 0;
+    }
+    
+    const componentDepth = depths.get(componentId) || 0;
+    
+    // Find input connections to this component
+    const inputConnections = connections.filter(conn => conn.target === componentId);
+    
+    if (inputConnections.length === 0) {
+      // No inputs - this is a source, z = 0
+      zValues.set(componentId, 0);
+      return 0;
+    }
+    
+    // Calculate z values for all input sources
+    const inputZValues = inputConnections.map(conn => calculateZRecursive(conn.source));
+    const maxInputZ = Math.max(...inputZValues, 0);
+    
+    // Check if any input has depth < (component depth - 1) - indicates skipping pipeline stages
+    const hasSkippedInput = inputConnections.some(conn => {
+      const inputDepth = depths.get(conn.source) || 0;
+      return inputDepth < (componentDepth - 1);
+    });
+    
+    // Apply the new rule: z = max(z_inputs) + (any input has depth < own_depth-1 ? 1 : 0)
+    const z = maxInputZ + (hasSkippedInput ? 1 : 0);
+    
+    console.log(`Z calculation for ${componentId} (depth=${componentDepth}): inputs=${inputConnections.length}, maxInputZ=${maxInputZ}, hasSkippedInput=${hasSkippedInput}, final z=${z}`);
+    
+    zValues.set(componentId, z);
+    return z;
+  };
+  
+  // Calculate z for all components
+  componentsByDepth.forEach(component => {
+    calculateZRecursive(component.id);
+  });
+  
+  console.log('Final Z values:', Array.from(zValues.entries()));
+  return zValues;
+};
+
+/**
  * Calculate row based on output index for components with multiple outputs
  */
 const calculateRows = (
   components: VectorComponent[],
-  connections: VectorConnection[],
+  _connections: VectorConnection[],
   depths: Map<string, number>,
-  groups: VectorGroup[]
+  zValues: Map<string, number>,
+  _groups: VectorGroup[]
 ): LayoutNode[] => {
   const nodes: LayoutNode[] = [];
   
@@ -159,99 +232,26 @@ const calculateRows = (
     [depth, comps.map(c => c.name)]
   ));
   
-  // Assign rows within each depth
-  depthGroups.forEach((comps, depth) => {
-    let currentRow = 0;
-    
-    // Sort components within each depth - service groups get special sorting
-    const sortedComps = comps.sort((a, b) => {
-      // Find which groups these components belong to
-      const aGroup = groups.find(g => {
-        const pattern = g.match_name.replace(/\*/g, '.*');
-        const regex = new RegExp(pattern, 'i');
-        return g.match_type.split(',').map(t => t.trim()).includes(a.type) && 
-               (regex.test(a.name) || regex.test(a.id));
+  // Create layout nodes - z-index directly determines row position
+  depthGroups.forEach((comps, _depth) => {
+    comps.forEach(comp => {
+      const globalDepth = depths.get(comp.id) || 0;
+      const z = zValues.get(comp.id) || 0;
+      
+      nodes.push({
+        component: comp,
+        depth: globalDepth,
+        z: z,
+        row: z,  // Row is now directly determined by z-index
+        column: globalDepth
       });
-      
-      const bGroup = groups.find(g => {
-        const pattern = g.match_name.replace(/\*/g, '.*');
-        const regex = new RegExp(pattern, 'i');
-        return g.match_type.split(',').map(t => t.trim()).includes(b.type) && 
-               (regex.test(b.name) || regex.test(b.id));
-      });
-      
-      // If both are in service groups, sink comes before source
-      if (aGroup?.type === 'service' && bGroup?.type === 'service') {
-        if (a.type === 'sink' && b.type === 'source') return -1;
-        if (a.type === 'source' && b.type === 'sink') return 1;
-      }
-      
-      return 0;
     });
-    
-    // Check if this is a service group (all components in same group and it's a service)
-    const firstGroup = groups.find(g => {
-      const pattern = g.match_name.replace(/\*/g, '.*');
-      const regex = new RegExp(pattern, 'i');
-      return g.match_type.split(',').map(t => t.trim()).includes(sortedComps[0]?.type) && 
-             (regex.test(sortedComps[0]?.name) || regex.test(sortedComps[0]?.id));
-    });
-    
-    const isServiceGroup = firstGroup?.type === 'service' && 
-      sortedComps.every(comp => {
-        const pattern = firstGroup.match_name.replace(/\*/g, '.*');
-        const regex = new RegExp(pattern, 'i');
-        return firstGroup.match_type.split(',').map(t => t.trim()).includes(comp.type) && 
-               (regex.test(comp.name) || regex.test(comp.id));
-      });
-    
-    if (isServiceGroup) {
-      // For service groups, maintain global depth but ensure sink comes before source visually
-      sortedComps.forEach((comp) => {
-        const globalDepth = depths.get(comp.id) || 0;
-        nodes.push({
-          component: comp,
-          depth: globalDepth,
-          row: currentRow,
-          column: globalDepth
-        });
-      });
-      currentRow++;
-    } else {
-      // Standard layout for non-service groups
-      sortedComps.forEach(comp => {
-        // Find how many different targets this component outputs to
-        const outputConnections = connections.filter(conn => conn.source === comp.id);
-        const uniqueTargets = new Set(outputConnections.map(conn => conn.target));
-        
-        if (uniqueTargets.size <= 1) {
-          // Single or no output - use current row
-          nodes.push({
-            component: comp,
-            depth,
-            row: currentRow,
-            column: depth
-          });
-          currentRow++;
-        } else {
-          // Multiple outputs - create multiple entries
-          Array.from(uniqueTargets).forEach((_, outputIndex) => {
-            nodes.push({
-              component: comp,
-              depth,
-              row: currentRow + outputIndex,
-              column: depth
-            });
-          });
-          currentRow += uniqueTargets.size;
-        }
-      });
-    }
   });
   
   console.log('Initial layout nodes:', nodes.map(n => ({
     name: n.component.name,
     depth: n.depth,
+    z: n.z,
     row: n.row,
     column: n.column
   })));
@@ -294,6 +294,7 @@ const optimizeRows = (nodes: LayoutNode[]): LayoutNode[] => {
   console.log('Optimized layout nodes:', optimizedNodes.map(n => ({
     name: n.component.name,
     depth: n.depth,
+    z: n.z,
     row: n.row,
     column: n.column
   })));
@@ -312,7 +313,7 @@ const positionComponents = (nodes: LayoutNode[]): VectorComponent[] => {
     ...node.component,
     position: {
       x: node.column * COLUMN_WIDTH,
-      y: node.row * ROW_HEIGHT
+      y: node.z * ROW_HEIGHT  // Use z-index directly for row positioning
     }
   }));
 };
@@ -544,7 +545,8 @@ const layoutGroupComponents = async (
   groupComponents: VectorComponent[],
   connections: VectorConnection[],
   groupInfo: VectorGroup,
-  globalDepths: Map<string, number>
+  globalDepths: Map<string, number>,
+  globalZValues: Map<string, number>
 ): Promise<VectorComponent[]> => {
   if (groupComponents.length === 0) return [];
   
@@ -591,8 +593,8 @@ const layoutGroupComponents = async (
     groupComponents.map(c => ({ name: c.name, globalDepth: globalDepths.get(c.id) || 0 }))
   );
   
-  // Calculate layout nodes for this group using global depths
-  const layoutNodes = calculateRows(groupComponents, groupConnections, globalDepths, [groupInfo]);
+  // Calculate layout nodes for this group using global depths and z values
+  const layoutNodes = calculateRows(groupComponents, groupConnections, globalDepths, globalZValues, [groupInfo]);
   
   // Optimize rows within group
   const optimizedNodes = optimizeRows(layoutNodes);
@@ -641,7 +643,11 @@ export const arrangeComponentsDepthBased = async (
   const globalDepths = calculateDepth(components, connections, extendedGroups);
   console.log('Global depths calculated:', Array.from(globalDepths.entries()));
 
-  // Step 3: Group components first
+  // Step 3: Calculate z-index for vertical positioning within same depth
+  const globalZValues = calculateZ(components, connections, globalDepths);
+  console.log('Global Z values calculated:', Array.from(globalZValues.entries()));
+
+  // Step 4: Group components first
   const groupedComponents = groupComponents(components, extendedGroups);
   
   console.log('Components grouped:');
@@ -660,8 +666,8 @@ export const arrangeComponentsDepthBased = async (
       continue;
     }
     
-    // Layout components within this group using global depths
-    const layoutedGroupComponents = await layoutGroupComponents(groupComponents, connections, group, globalDepths);
+    // Layout components within this group using global depths and z values
+    const layoutedGroupComponents = await layoutGroupComponents(groupComponents, connections, group, globalDepths, globalZValues);
     
     // Calculate group grid size
     const gridSize = calculateGroupGridSize(layoutedGroupComponents, group);

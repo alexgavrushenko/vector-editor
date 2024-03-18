@@ -4,7 +4,7 @@ import { usePipelineStore } from '../../stores/pipelineStore';
 import { getComponentDefinition } from '../../data/componentDefinitions';
 
 export const ConfigEditor: React.FC = () => {
-  const { selectedComponent, updateComponent, getComponentDepth } = usePipelineStore();
+  const { selectedComponent, updateComponent, getComponentDepth, getComponentZ } = usePipelineStore();
   const [configText, setConfigText] = useState('');
   const [componentName, setComponentName] = useState('');
   const [hasErrors, setHasErrors] = useState(false);
@@ -136,7 +136,7 @@ export const ConfigEditor: React.FC = () => {
         <div className="space-y-2 text-xs text-gray-600">
           <div><strong>ID:</strong> {selectedComponent.id}</div>
           <div><strong>Type:</strong> {selectedComponent.type}/{selectedComponent.subtype}</div>
-          <div><strong>Depth:</strong> {getComponentDepth(selectedComponent.id)}</div>
+          <div><strong>Position:</strong> Depth {getComponentDepth(selectedComponent.id)}, Z {getComponentZ(selectedComponent.id)}</div>
           {selectedComponent.inputs.length > 0 && (
             <div><strong>Inputs:</strong> {selectedComponent.inputs.length}</div>
           )}
