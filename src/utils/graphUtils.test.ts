@@ -34,11 +34,11 @@ describe('graphUtils', () => {
           inputs: []
         }
       ];
-      
+
       const connections: VectorConnection[] = [];
-      
+
       expandWildcardConnections('*.dropped', 'sink1', components, connections);
-      
+
       expect(connections).toHaveLength(2);
       expect(connections[0]).toEqual({
         id: 'transform1.dropped-sink1',
@@ -84,11 +84,11 @@ describe('graphUtils', () => {
           inputs: []
         }
       ];
-      
+
       const connections: VectorConnection[] = [];
-      
+
       expandWildcardConnections('*._unmatched', 'sink1', components, connections);
-      
+
       expect(connections).toHaveLength(2);
       expect(connections[0]).toEqual({
         id: 'route1._unmatched-sink1',
@@ -107,9 +107,9 @@ describe('graphUtils', () => {
     test('should handle regular connections with source handles', () => {
       const components: VectorComponent[] = [];
       const connections: VectorConnection[] = [];
-      
+
       expandWildcardConnections('route_pipeline.bypass', 'sink1', components, connections);
-      
+
       expect(connections).toHaveLength(1);
       expect(connections[0]).toEqual({
         id: 'route_pipeline.bypass-sink1',
@@ -122,9 +122,9 @@ describe('graphUtils', () => {
     test('should handle regular connections without source handles', () => {
       const components: VectorComponent[] = [];
       const connections: VectorConnection[] = [];
-      
+
       expandWildcardConnections('source1', 'transform1', components, connections);
-      
+
       expect(connections).toHaveLength(1);
       expect(connections[0]).toEqual({
         id: 'source1-transform1',
@@ -175,7 +175,7 @@ describe('graphUtils', () => {
       const { components, connections } = convertTomlToGraph(tomlConfig);
 
       expect(components).toHaveLength(5);
-      
+
       const source = components.find(c => c.id === 'fluent_input');
       expect(source).toMatchObject({
         id: 'fluent_input',
@@ -219,7 +219,7 @@ describe('graphUtils', () => {
 
     test('should handle empty TOML config', () => {
       const { components, connections } = convertTomlToGraph({});
-      
+
       expect(components).toHaveLength(0);
       expect(connections).toHaveLength(0);
     });

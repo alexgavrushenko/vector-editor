@@ -52,7 +52,7 @@ export const PipelineCanvas: React.FC = () => {
 
     try {
       const { definition, id } = JSON.parse(data) as { definition: ComponentDefinition; id: string };
-      
+
       const position = reactFlowInstance.current.project({
         x: event.clientX - reactFlowBounds.left,
         y: event.clientY - reactFlowBounds.top,
@@ -102,7 +102,7 @@ export const PipelineCanvas: React.FC = () => {
       >
         <Background color="#e5e7eb" gap={20} />
         <Controls />
-        <MiniMap 
+        <MiniMap
           nodeColor={(node) => {
             switch (node.type) {
               case 'source':

@@ -29,7 +29,7 @@ function App() {
       }
     };
     reader.readAsText(file);
-    
+
     // Reset the input so the same file can be selected again
     event.target.value = '';
   };
@@ -38,7 +38,7 @@ function App() {
     try {
       const pipeline = exportPipeline();
       const tomlContent = generateVectorToml(pipeline);
-      
+
       const blob = new Blob([tomlContent], { type: 'text/plain' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -74,58 +74,66 @@ function App() {
     try {
       console.log('=== AUTO LAYOUT TRIGGERED ===');
       console.log('Algorithm:', selectedLayout, 'Components:', components.length, 'Groups:', groups.length);
-      
-      let arrangedComponents: any;
-      let arrangedGroups: any = null;
-      
+
+      let arrangedComponents: VectorComponent[];
+      let arrangedGroups: VectorGroup[] | null = null;
+
       switch (selectedLayout) {
-        case 'depth-based':
+        case 'depth-based': {
           console.log('Using depth-based layout with groups...');
           const result = await arrangeComponentsDepthBased(components, connections, groups);
           arrangedComponents = result.components;
           arrangedGroups = result.groups;
           break;
-          
-        case 'simple-groups':
+        }
+
+        case 'simple-groups': {
           console.log('Using simple group layout...');
           const simpleResult = await arrangeComponentsSimpleGroups(components, connections, groups);
           arrangedComponents = simpleResult.components;
           arrangedGroups = simpleResult.groups;
           break;
-          
-        case 'elk-layered':
+        }
+
+        case 'elk-layered': {
           console.log('Using ELK layered layout with groups...');
           const layeredResult = await arrangeComponentsWithGroupsAndAlgorithm(components, connections, groups, 'layered');
           arrangedComponents = layeredResult.components;
           arrangedGroups = layeredResult.groups;
           break;
-          
-        case 'elk-force':
+        }
+
+        case 'elk-force': {
           console.log('Using ELK force layout with groups...');
           const forceResult = await arrangeComponentsWithGroupsAndAlgorithm(components, connections, groups, 'force');
           arrangedComponents = forceResult.components;
           arrangedGroups = forceResult.groups;
           break;
-          
-        case 'elk-stress':
+        }
+
+        case 'elk-stress': {
           console.log('Using ELK stress layout with groups...');
           const stressResult = await arrangeComponentsWithGroupsAndAlgorithm(components, connections, groups, 'stress');
           arrangedComponents = stressResult.components;
           arrangedGroups = stressResult.groups;
           break;
-          
-        case 'elk-mrtree':
+        }
+
+        case 'elk-mrtree': {
           console.log('Using ELK Mr. Tree layout with groups...');
           const mrtreeResult = await arrangeComponentsWithGroupsAndAlgorithm(components, connections, groups, 'mrtree');
           arrangedComponents = mrtreeResult.components;
           arrangedGroups = mrtreeResult.groups;
           break;
-          
-        default:
+        }
+
+        default: {
           console.log('Using default ELK layered layout...');
           arrangedComponents = await arrangeComponents(components, connections);
+          break;
+        }
       }
-      
+
       const pipeline = exportPipeline();
       loadPipeline({
         ...pipeline,
@@ -188,7 +196,7 @@ function App() {
       };
 
       const jsonContent = JSON.stringify(elkWithGroups, null, 2);
-      
+
       const blob = new Blob([jsonContent], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -215,7 +223,7 @@ function App() {
             <h1 className="text-2xl font-bold text-gray-900">Vector Pipeline Editor</h1>
             <p className="text-sm text-gray-500">Visual editor for Vector.dev configurations</p>
           </div>
-          
+
           <div className="flex items-center space-x-4">
             {/* Import */}
             <label className="cursor-pointer bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors">
@@ -227,7 +235,7 @@ function App() {
                 className="hidden"
               />
             </label>
-            
+
             {/* Export */}
             <button
               onClick={handleExportToml}
@@ -235,7 +243,7 @@ function App() {
             >
               Export TOML
             </button>
-            
+
             {/* Load Demo */}
             <button
               onClick={handleLoadDemo}
@@ -243,7 +251,7 @@ function App() {
             >
               Load Demo
             </button>
-            
+
             {/* Auto Layout */}
             <div className="flex gap-2 items-center">
               <select
@@ -266,7 +274,7 @@ function App() {
                 Apply Layout
               </button>
             </div>
-            
+
             {/* Export ELK JSON */}
             <button
               onClick={handleExportElkJson}
@@ -275,7 +283,7 @@ function App() {
             >
               Export ELK JSON
             </button>
-            
+
             {/* Clear */}
             <button
               onClick={clearPipeline}
@@ -285,7 +293,7 @@ function App() {
             </button>
           </div>
         </div>
-        
+
         {/* Import Error */}
         {importError && (
           <div className="mt-4 p-3 bg-red-100 border border-red-300 rounded-lg">
@@ -298,10 +306,10 @@ function App() {
       <div className="flex-1 flex">
         {/* Component Palette */}
         <ComponentPalette />
-        
+
         {/* Canvas */}
         <PipelineCanvasWithProvider />
-        
+
         {/* Configuration Editor */}
         <ConfigEditor />
       </div>

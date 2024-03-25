@@ -17,16 +17,18 @@ interface TomlConfig {
     source_type_key?: string;
     timestamp_key?: string;
   };
-  sources?: { [key: string]: any };
-  transforms?: { [key: string]: any };
-  sinks?: { [key: string]: any };
-  [key: string]: any;
+  sources?: { [key: string]: Record<string, unknown> };
+  transforms?: { [key: string]: Record<string, unknown> };
+  sinks?: { [key: string]: Record<string, unknown> };
+  groups?: { [key: string]: Record<string, unknown> };
+  global?: Record<string, unknown>;
+  [key: string]: unknown;
 }
 
 export const parseVectorToml = async (tomlContent: string): Promise<VectorPipeline> => {
   try {
     const parsed = TOML.parse(tomlContent) as TomlConfig;
-    
+
     // Parse global configuration
     const global: GlobalConfig = {
       data_dir: parsed.data_dir,
@@ -39,7 +41,7 @@ export const parseVectorToml = async (tomlContent: string): Promise<VectorPipeli
     const groups: VectorGroup[] = [];
     if (parsed.groups) {
       Object.entries(parsed.groups).forEach(([name, groupConfig]) => {
-        const config = groupConfig as any;
+        const config = groupConfig as Record<string, unknown>;
         groups.push({
           id: name,
           name,
@@ -64,9 +66,9 @@ export const parseVectorToml = async (tomlContent: string): Promise<VectorPipeli
     if (groups.length > 0) {
       console.log('Using simple group layout...');
       // Use simple group layout for debugging
-      const { components: arrangedComponents, groups: arrangedGroups } = 
+      const { components: arrangedComponents, groups: arrangedGroups } =
         await arrangeComponentsSimpleGroups(components, connections, groups);
-      
+
       return {
         components: arrangedComponents,
         connections,
@@ -116,7 +118,7 @@ export const generateVectorToml = (pipeline: VectorPipeline): string => {
 
   // Generate transforms
   transforms.forEach(component => {
-    const config: any = {
+    const config: Record<string, unknown> = {
       type: component.subtype,
       ...component.config
     };
@@ -134,7 +136,7 @@ export const generateVectorToml = (pipeline: VectorPipeline): string => {
     if (component.subtype === 'route') {
       config.route = component.config;
       delete config.inputs;
-      
+
       // Find the source for this route
       const routeInput = inputConnections[0];
       if (routeInput) {
@@ -147,7 +149,7 @@ export const generateVectorToml = (pipeline: VectorPipeline): string => {
 
   // Generate sinks
   sinks.forEach(component => {
-    const config: any = {
+    const config: Record<string, unknown> = {
       type: component.subtype,
       ...component.config
     };
@@ -167,7 +169,7 @@ export const generateVectorToml = (pipeline: VectorPipeline): string => {
   // Generate groups
   pipeline.groups.forEach(group => {
     if (group.name !== 'Global' && group.id !== 'Global') {
-      const groupConfig: any = {
+      const groupConfig: Record<string, unknown> = {
         type: group.type,
         match_type: group.match_type,
         match_name: group.match_name

@@ -2,7 +2,7 @@
 export type VectorComponentType = 'source' | 'transform' | 'sink';
 
 export interface VectorComponentConfig {
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 export interface VectorComponent {
@@ -157,7 +157,7 @@ export interface ComponentDefinition {
   description: string;
   color: string;
   defaultConfig: VectorComponentConfig;
-  configSchema?: any;
+  configSchema?: Record<string, unknown>;
 }
 
 

@@ -8,7 +8,7 @@ import { arrangeComponents } from './layoutUtils';
 const simpleGridLayout = (components: VectorComponent[]): VectorComponent[] => {
   const GRID_SIZE = 250;
   const cols = Math.ceil(Math.sqrt(components.length));
-  
+
   return components.map((component, index) => ({
     ...component,
     position: {
@@ -26,7 +26,7 @@ export const arrangeComponentsSimpleGroups = async (
   connections: VectorConnection[],
   groups: VectorGroup[]
 ): Promise<{ components: VectorComponent[], groups: VectorGroup[] }> => {
-  
+
   console.log('=== GROUP LAYOUT WITH DEPTH ALGORITHM ===');
   console.log('Total components:', components.length);
   console.log('Groups:', groups.length);
@@ -39,13 +39,13 @@ export const arrangeComponentsSimpleGroups = async (
     return result;
   } catch (error) {
     console.log('Depth-based layout failed, trying ELK:', error);
-    
+
     try {
       // Try ELK layout as fallback
       console.log('Attempting ELK layout...');
       const layoutedComponents = await arrangeComponents(components, connections);
       console.log('ELK layout successful');
-      
+
       // Calculate group bounds for ELK result
       const { groupComponents, calculateGroupBounds } = await import('./groupUtils');
       const groupedComponents = groupComponents(layoutedComponents, groups);
@@ -69,10 +69,10 @@ export const arrangeComponentsSimpleGroups = async (
       };
     } catch (elkError) {
       console.log('ELK layout failed, using simple grid fallback:', elkError);
-      
+
       // Final fallback to grid layout
       const layoutedComponents = simpleGridLayout(components);
-      
+
       const { groupComponents, calculateGroupBounds } = await import('./groupUtils');
       const groupedComponents = groupComponents(layoutedComponents, groups);
       const layoutedGroups: VectorGroup[] = [];

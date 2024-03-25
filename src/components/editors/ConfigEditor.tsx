@@ -23,13 +23,13 @@ export const ConfigEditor: React.FC = () => {
 
   const handleConfigChange = (value: string | undefined) => {
     if (!value || !selectedComponent) return;
-    
+
     try {
       const config = JSON.parse(value);
       setConfigText(value);
       setHasErrors(false);
       updateComponent(selectedComponent.id, { config });
-    } catch (error) {
+    } catch {
       setConfigText(value);
       setHasErrors(true);
     }
@@ -73,7 +73,7 @@ export const ConfigEditor: React.FC = () => {
             <p className="text-sm text-gray-500">{selectedComponent.type}</p>
           </div>
         </div>
-        
+
         {/* Component Name */}
         <div>
           <label htmlFor="component-name" className="block text-sm font-medium text-gray-700 mb-1">
@@ -109,7 +109,7 @@ export const ConfigEditor: React.FC = () => {
             )}
           </div>
         </div>
-        
+
         <div className="flex-1">
           <Editor
             height="100%"

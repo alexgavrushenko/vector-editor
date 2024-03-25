@@ -153,7 +153,7 @@ describe('Depth-Based Layout', () => {
 
     it('should create Global group for ungrouped components', () => {
       const result = groupComponents(mockComponents, mockGroups);
-      
+
       // Should have Global group with ungrouped components
       expect(result.Global).toBeDefined();
       const globalNames = result.Global.map(c => c.name);
@@ -187,7 +187,7 @@ describe('Depth-Based Layout', () => {
   describe('Layout Positioning', () => {
     it('should position groups horizontally based on depth with proper spacing', async () => {
       const result = await arrangeComponentsDepthBased(mockComponents, mockConnections, mockGroups);
-      
+
       const globalGroup = result.groups.find(g => g.name === 'Global');
       const debugGroup = result.groups.find(g => g.name === 'debug_subsystem');
       const logformatterGroup = result.groups.find(g => g.name === 'logformatter');
@@ -204,18 +204,18 @@ describe('Depth-Based Layout', () => {
 
       // Debug group should be positioned right of logformatter group (depth 4-6) 
       expect(debugGroup!.position!.x).toBeGreaterThan(logformatterGroup!.position!.x);
-      
+
       // Check minimum spacing between groups (400px depth spacing)
       const globalToLogformatterSpacing = logformatterGroup!.position!.x - globalGroup!.position!.x;
       const logformatterToDebugSpacing = debugGroup!.position!.x - logformatterGroup!.position!.x;
-      
+
       expect(globalToLogformatterSpacing).toBeGreaterThanOrEqual(400);
       expect(logformatterToDebugSpacing).toBeGreaterThanOrEqual(400);
     });
 
     it('should position groups vertically in correct order', async () => {
       const result = await arrangeComponentsDepthBased(mockComponents, mockConnections, mockGroups);
-      
+
       const globalGroup = result.groups.find(g => g.name === 'Global');
       const debugGroup = result.groups.find(g => g.name === 'debug_subsystem');
       const logformatterGroup = result.groups.find(g => g.name === 'logformatter');
@@ -239,8 +239,8 @@ describe('Depth-Based Layout', () => {
 
     it('should add proper padding inside groups', async () => {
       const result = await arrangeComponentsDepthBased(mockComponents, mockConnections, mockGroups);
-      
-      const debugComponents = result.components.filter(c => 
+
+      const debugComponents = result.components.filter(c =>
         c.name.includes('debug') || c.name === 'loki_debug'
       );
       const debugGroup = result.groups.find(g => g.name === 'debug_subsystem');
@@ -252,11 +252,11 @@ describe('Depth-Based Layout', () => {
       debugComponents.forEach(component => {
         expect(component.position.x).toBeGreaterThan(debugGroup!.position!.x);
         expect(component.position.y).toBeGreaterThan(debugGroup!.position!.y);
-        
+
         // Components should have at least 50px padding from group borders
         const paddingX = component.position.x - debugGroup!.position!.x;
         const paddingY = component.position.y - debugGroup!.position!.y;
-        
+
         expect(paddingX).toBeGreaterThanOrEqual(50);
         expect(paddingY).toBeGreaterThanOrEqual(50);
       });
@@ -264,7 +264,7 @@ describe('Depth-Based Layout', () => {
 
     it('should create proper component depth progression', async () => {
       const result = await arrangeComponentsDepthBased(mockComponents, mockConnections, mockGroups);
-      
+
       const sourceComponent = result.components.find(c => c.name === 'fluent_operator_input');
       const routeComponent = result.components.find(c => c.name === 'route_pipeline');
       const logformatterSink = result.components.find(c => c.name === 'send_to_logformatter');
@@ -275,7 +275,7 @@ describe('Depth-Based Layout', () => {
 
       // Source should be leftmost (depth 0)
       expect(sourceComponent!.position.x).toBeLessThan(routeComponent!.position.x);
-      
+
       // Route should be left of logformatter sink (depth progression)
       expect(routeComponent!.position.x).toBeLessThan(logformatterSink!.position.x);
 
@@ -289,7 +289,7 @@ describe('Depth-Based Layout', () => {
 
     it('should place service group components horizontally in same row', async () => {
       const result = await arrangeComponentsDepthBased(mockComponents, mockConnections, mockGroups);
-      
+
       const logformatterSink = result.components.find(c => c.name === 'send_to_logformatter');
       const logformatterSource = result.components.find(c => c.name === 'logformatter_output');
 
@@ -313,7 +313,7 @@ describe('Depth-Based Layout', () => {
 
     it('should have dynamic group sizing based on content', async () => {
       const result = await arrangeComponentsDepthBased(mockComponents, mockConnections, mockGroups);
-      
+
       const debugGroup = result.groups.find(g => g.name === 'debug_subsystem');
       const logformatterGroup = result.groups.find(g => g.name === 'logformatter');
 
@@ -347,7 +347,7 @@ describe('Depth-Based Layout', () => {
       ];
 
       const result = await arrangeComponentsDepthBased(mockComponents, mockConnections, emptyGroups);
-      
+
       // Should not crash and should create Global group
       expect(result.groups.some(g => g.name === 'Global')).toBe(true);
       expect(result.components.length).toBe(mockComponents.length);
@@ -367,11 +367,11 @@ describe('Depth-Based Layout', () => {
 
       const testComponents = [...mockComponents, isolatedComponent];
       const result = await arrangeComponentsDepthBased(testComponents, mockConnections, mockGroups);
-      
+
       // Should still be positioned and grouped correctly
       const isolatedResult = result.components.find(c => c.name === 'isolated_debug_component');
       expect(isolatedResult).toBeDefined();
-      
+
       // Should be assigned to debug group
       const debugGroup = result.groups.find(g => g.name === 'debug_subsystem');
       expect(debugGroup).toBeDefined();

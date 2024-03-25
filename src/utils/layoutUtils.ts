@@ -26,7 +26,7 @@ export const arrangeComponentsWithAlgorithm = async (
   config: Partial<LayoutConfig> = {}
 ): Promise<VectorComponent[]> => {
   const layoutConfig = { ...defaultLayoutConfig, ...config };
-  
+
   if (components.length === 0) {
     return components;
   }
@@ -58,10 +58,10 @@ export const arrangeComponentsWithAlgorithm = async (
 
   try {
     const layoutedGraph = await elk.layout(elkGraph);
-    
+
     return components.map(component => {
       const elkNode = layoutedGraph.children?.find(child => child.id === component.id);
-      
+
       if (elkNode) {
         return {
           ...component,
@@ -71,7 +71,7 @@ export const arrangeComponentsWithAlgorithm = async (
           }
         };
       }
-      
+
       return component;
     });
   } catch (error) {
@@ -119,7 +119,7 @@ const arrangeComponentsFlat = async (
     console.log('Connections:', connections.length);
 
     const layoutedGraph = await elk.layout(elkGraph);
-    
+
     // Position components based on ELK results
     const positionedComponents = components.map(component => {
       const elkNode = layoutedGraph.children?.find(child => child.id === component.id);
@@ -127,8 +127,8 @@ const arrangeComponentsFlat = async (
         return {
           ...component,
           position: {
-            x: (elkNode as any).x || 0,
-            y: (elkNode as any).y || 0
+            x: (elkNode as Record<string, unknown>).x as number || 0,
+            y: (elkNode as Record<string, unknown>).y as number || 0
           }
         };
       }
@@ -137,7 +137,7 @@ const arrangeComponentsFlat = async (
 
     // Group components to identify ungrouped ones
     const groupedComponents = groupComponents(components, groups);
-    const ungroupedComponents = components.filter(component => 
+    const ungroupedComponents = components.filter(component =>
       !groups.some(group => {
         const groupComps = groupedComponents[group.id];
         return groupComps.some(c => c.id === component.id);
@@ -147,7 +147,7 @@ const arrangeComponentsFlat = async (
     // Calculate group positions based on their components
     const positionedGroups = groups.map(group => {
       const groupComps = groupedComponents[group.id];
-      
+
       if (groupComps.length === 0) return group;
 
       const groupPositions = groupComps
@@ -218,7 +218,7 @@ export const arrangeComponentsWithGroupsAndAlgorithm = async (
   config: Partial<LayoutConfig> = {}
 ): Promise<{ components: VectorComponent[], groups: VectorGroup[] }> => {
   const layoutConfig = { ...defaultLayoutConfig, ...config };
-  
+
   if (components.length === 0) {
     return { components, groups };
   }
@@ -236,7 +236,7 @@ export const arrangeComponentsWithGroupsAndAlgorithm = async (
 
   // Group components for hierarchical layout
   const groupedComponents = groupComponents(components, groups);
-  const ungroupedComponents = components.filter(component => 
+  const ungroupedComponents = components.filter(component =>
     !groups.some(group => {
       const groupComps = groupedComponents[group.id];
       return groupComps.some(c => c.id === component.id);
@@ -257,11 +257,11 @@ export const arrangeComponentsWithGroupsAndAlgorithm = async (
 
   // Build ELK hierarchical graph
   const elk = new ELK();
-  
+
   // Create children for each group (including global)
   const elkChildren = [];
   const allGroups = ungroupedComponents.length > 0 ? [...groups, globalGroup] : groups;
-  
+
   for (const group of allGroups) {
     const groupComps = group.id === 'Global' ? ungroupedComponents : groupedComponents[group.id];
     if (groupComps.length === 0) continue;
@@ -289,8 +289,8 @@ export const arrangeComponentsWithGroupsAndAlgorithm = async (
         height: layoutConfig.nodeHeight
       })),
       edges: connections
-        .filter(conn => 
-          groupComps.some(c => c.id === conn.source) && 
+        .filter(conn =>
+          groupComps.some(c => c.id === conn.source) &&
           groupComps.some(c => c.id === conn.target)
         )
         .map(conn => ({
@@ -327,11 +327,11 @@ export const arrangeComponentsWithGroupsAndAlgorithm = async (
           return groupComps.some(c => c.id === conn.target);
         });
         const isCrossGroup = sourceGroup && targetGroup && sourceGroup.id !== targetGroup.id;
-        
+
         if (isCrossGroup) {
           console.log(`Cross-group connection: ${conn.source} (${sourceGroup.name}) -> ${conn.target} (${targetGroup.name})`);
         }
-        
+
         return isCrossGroup;
       })
       .map(conn => ({
@@ -343,7 +343,7 @@ export const arrangeComponentsWithGroupsAndAlgorithm = async (
 
   try {
     const layoutedGraph = await elk.layout(elkGraph);
-    
+
     // Extract positioned components
     const positionedComponents: VectorComponent[] = [];
     const positionedGroups: VectorGroup[] = [];
@@ -366,8 +366,8 @@ export const arrangeComponentsWithGroupsAndAlgorithm = async (
           positionedComponents.push({
             ...component,
             position: {
-              x: groupX + ((elkNode as any).x || 0),
-              y: groupY + ((elkNode as any).y || 0)
+              x: groupX + ((elkNode as Record<string, unknown>).x as number || 0),
+              y: groupY + ((elkNode as Record<string, unknown>).y as number || 0)
             }
           });
         }
@@ -386,7 +386,7 @@ export const arrangeComponentsWithGroupsAndAlgorithm = async (
     // Ensure all components are included (fallback for any missed by ELK)
     const positionedComponentIds = new Set(positionedComponents.map(c => c.id));
     const missingComponents = components.filter(c => !positionedComponentIds.has(c.id));
-    
+
     if (missingComponents.length > 0) {
       console.warn('ELK layout missed some components, adding with original positions:', missingComponents.map(c => c.name));
       positionedComponents.push(...missingComponents);
@@ -414,25 +414,25 @@ export const arrangeComponents = async (
   config: Partial<LayoutConfig> = {}
 ): Promise<VectorComponent[]> => {
   const layoutConfig = { ...defaultLayoutConfig, ...config };
-  
+
   if (components.length === 0) {
     return components;
   }
-  
+
   // Create ELK instance
   const elk = new ELK();
 
   // Create a set of valid node IDs
   const validNodeIds = new Set(components.map(c => c.id));
-  
+
   // Filter out edges that reference non-existent nodes
   const validConnections = connections.filter(conn => {
     const sourceId = conn.source;
     const targetId = conn.target;
-    
+
     const sourceExists = validNodeIds.has(sourceId);
     const targetExists = validNodeIds.has(targetId);
-    
+
     if (!sourceExists || !targetExists) {
       console.warn(`Filtering out invalid connection: ${conn.source}${conn.sourceHandle ? '.' + conn.sourceHandle : ''} -> ${conn.target} (source exists: ${sourceExists}, target exists: ${targetExists})`);
       return false;
@@ -462,24 +462,24 @@ export const arrangeComponents = async (
       targets: [conn.target]
     }))
   };
-  
+
   try {
     console.log('=== ELK INPUT ===');
     console.log('Nodes:', elkGraph.children.map(n => ({ id: n.id, w: n.width, h: n.height })));
     console.log('Edges:', elkGraph.edges.map(e => ({ id: e.id, from: e.sources[0], to: e.targets[0] })));
-    
+
     // Calculate layout using ELK
     const layoutedGraph = await elk.layout(elkGraph);
-    
+
     console.log('=== ELK OUTPUT ===');
-    console.log('Layouted nodes:', layoutedGraph.children?.map(n => ({ 
-      id: n.id, 
-      x: n.x, 
-      y: n.y, 
-      w: n.width, 
-      h: n.height 
+    console.log('Layouted nodes:', layoutedGraph.children?.map(n => ({
+      id: n.id,
+      x: n.x,
+      y: n.y,
+      w: n.width,
+      h: n.height
     })));
-    
+
     // Convert ELK positions back to Vector components
     const positionedComponents = components.map(component => {
       const elkNode = layoutedGraph.children?.find(child => child.id === component.id);
@@ -488,15 +488,15 @@ export const arrangeComponents = async (
         x: elkNode?.x ?? originalPos.x,
         y: elkNode?.y ?? originalPos.y
       };
-      
+
       console.log(`Component ${component.id}: ${originalPos.x},${originalPos.y} -> ${newPos.x},${newPos.y}`);
-      
+
       return {
         ...component,
         position: newPos
       };
     });
-    
+
     return positionedComponents;
   } catch (error) {
     console.error('ELK layout failed, falling back to simple layout:', error);
@@ -511,13 +511,13 @@ export const arrangeComponentsSimple = (
   config: Partial<LayoutConfig> = {}
 ): VectorComponent[] => {
   const layoutConfig = { ...defaultLayoutConfig, ...config };
-  
+
   const sources = components.filter(c => c.type === 'source');
   const transforms = components.filter(c => c.type === 'transform');
   const sinks = components.filter(c => c.type === 'sink');
-  
+
   const positionedComponents: VectorComponent[] = [];
-  
+
   // Position sources in first column
   sources.forEach((component, index) => {
     positionedComponents.push({
@@ -528,7 +528,7 @@ export const arrangeComponentsSimple = (
       }
     });
   });
-  
+
   // Position transforms in second column
   transforms.forEach((component, index) => {
     positionedComponents.push({
@@ -539,7 +539,7 @@ export const arrangeComponentsSimple = (
       }
     });
   });
-  
+
   // Position sinks in third column
   sinks.forEach((component, index) => {
     positionedComponents.push({
@@ -550,6 +550,6 @@ export const arrangeComponentsSimple = (
       }
     });
   });
-  
+
   return positionedComponents;
 };

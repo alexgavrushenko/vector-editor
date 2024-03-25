@@ -10,10 +10,10 @@ export const arrangeComponentsWithGroups = async (
   connections: VectorConnection[],
   groups: VectorGroup[]
 ): Promise<{ components: VectorComponent[], groups: VectorGroup[] }> => {
-  
+
   // Separate components by groups
   const groupedComponents = groupComponents(components, groups);
-  const ungroupedComponents = components.filter(component => 
+  const ungroupedComponents = components.filter(component =>
     !groups.some(group => {
       const groupComponents = groupedComponents[group.id];
       return groupComponents.some(c => c.id === component.id);
@@ -34,11 +34,11 @@ export const arrangeComponentsWithGroups = async (
 
   // Build ELK hierarchical graph
   const elk = new ELK();
-  
+
   // Create children for each group (including core)
   const elkChildren = [];
   const allGroups = [...groups, coreGroup];
-  
+
   for (const group of allGroups) {
     const groupComponents = group.id === 'core' ? ungroupedComponents : groupedComponents[group.id];
     if (groupComponents.length === 0) continue;
@@ -66,8 +66,8 @@ export const arrangeComponentsWithGroups = async (
         height: 80
       })),
       edges: connections
-        .filter(conn => 
-          groupComponents.some(c => c.id === conn.source) && 
+        .filter(conn =>
+          groupComponents.some(c => c.id === conn.source) &&
           groupComponents.some(c => c.id === conn.target)
         )
         .map(conn => ({
@@ -109,9 +109,9 @@ export const arrangeComponentsWithGroups = async (
   // Run ELK layout
   console.log('=== ELK HIERARCHICAL INPUT ===');
   console.log('Root graph:', JSON.stringify(elkGraph, null, 2));
-  
+
   const layoutedGraph = await elk.layout(elkGraph);
-  
+
   console.log('=== ELK HIERARCHICAL OUTPUT ===');
   console.log('Layouted graph:', JSON.stringify(layoutedGraph, null, 2));
 
@@ -139,7 +139,7 @@ export const arrangeComponentsWithGroups = async (
     groupChild.children?.forEach(componentChild => {
       const originalComponent = components.find(c => c.id === componentChild.id);
       if (originalComponent) {
-        const childNode = componentChild as any;
+        const childNode = componentChild as Record<string, unknown>;
         positionedComponents.push({
           ...originalComponent,
           position: {
@@ -161,7 +161,7 @@ export const arrangeComponentsWithGroups = async (
  * Helper function to find which group a component belongs to
  */
 const findComponentGroup = (
-  componentId: string, 
+  componentId: string,
   groupedComponents: { [groupId: string]: VectorComponent[] },
   ungroupedComponents: VectorComponent[]
 ): string => {
@@ -171,11 +171,11 @@ const findComponentGroup = (
       return groupId;
     }
   }
-  
+
   // Check if component is ungrouped
   if (ungroupedComponents.some(c => c.id === componentId)) {
     return 'core';
   }
-  
+
   return 'core';
 };

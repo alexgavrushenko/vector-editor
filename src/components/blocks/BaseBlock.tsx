@@ -16,7 +16,7 @@ interface BaseBlockProps extends NodeProps {
 export const BaseBlock: React.FC<BaseBlockProps> = ({ data, selected }) => {
   const { selectComponent } = usePipelineStore();
   const { component } = data;
-  
+
   const handleClick = () => {
     selectComponent(component);
   };
@@ -26,7 +26,7 @@ export const BaseBlock: React.FC<BaseBlockProps> = ({ data, selected }) => {
       case 'source':
         return { className: 'bg-emerald-500', fallback: '#10b981' };
       case 'transform':
-        return component.subtype === 'route' 
+        return component.subtype === 'route'
           ? { className: 'bg-violet-500', fallback: '#8b5cf6' }
           : { className: 'bg-blue-500', fallback: '#3b82f6' };
       case 'sink':
@@ -77,9 +77,9 @@ export const BaseBlock: React.FC<BaseBlockProps> = ({ data, selected }) => {
           )}
         </>
       )}
-      
+
       {/* Main content - single colored bar with name and type */}
-      <div 
+      <div
         className={`${getTypeColor(component.type).className} text-white px-3 py-2 flex-1 flex flex-col justify-center rounded-t-md`}
         style={{ backgroundColor: getTypeColor(component.type).fallback }}
       >
@@ -90,7 +90,7 @@ export const BaseBlock: React.FC<BaseBlockProps> = ({ data, selected }) => {
           {component.subtype}
         </div>
       </div>
-      
+
       {/* Route outputs - special handling for route transforms */}
       {isRouteTransform && (
         <>
@@ -102,7 +102,7 @@ export const BaseBlock: React.FC<BaseBlockProps> = ({ data, selected }) => {
               position={Position.Right}
               id={key}
               className="w-2 h-2 bg-violet-400 border-white border"
-              style={{ 
+              style={{
                 top: 20 + index * 15,
                 right: -4
               }}
@@ -114,14 +114,14 @@ export const BaseBlock: React.FC<BaseBlockProps> = ({ data, selected }) => {
             position={Position.Right}
             id="_unmatched"
             className="w-2 h-2 bg-orange-400 border-white border"
-            style={{ 
+            style={{
               bottom: 5,
               right: -4
             }}
           />
         </>
       )}
-      
+
       {/* Output handle for non-route components */}
       {component.type !== 'sink' && !isRouteTransform && (
         <Handle
@@ -130,7 +130,7 @@ export const BaseBlock: React.FC<BaseBlockProps> = ({ data, selected }) => {
           className="w-3 h-3 bg-gray-400 border-white border-2"
         />
       )}
-      
+
       {/* Special handles for transforms with reroute_dropped */}
       {component.type === 'transform' && component.config.reroute_dropped && (
         <Handle
@@ -138,7 +138,7 @@ export const BaseBlock: React.FC<BaseBlockProps> = ({ data, selected }) => {
           position={Position.Right}
           id="dropped"
           className="w-2 h-2 bg-red-400 border-white border"
-          style={{ 
+          style={{
             bottom: 5,
             right: -4
           }}

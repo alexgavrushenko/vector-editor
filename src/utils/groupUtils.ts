@@ -13,7 +13,7 @@ export const componentMatchesGroup = (component: VectorComponent, group: VectorG
   // Check if component name matches the pattern
   const pattern = group.match_name.replace(/\*/g, '.*');
   const regex = new RegExp(pattern, 'i');
-  
+
   return regex.test(component.name) || regex.test(component.id);
 };
 
@@ -22,12 +22,12 @@ export const componentMatchesGroup = (component: VectorComponent, group: VectorG
  * Specific groups take priority over Global group
  */
 export const groupComponents = (
-  components: VectorComponent[], 
+  components: VectorComponent[],
   groups: VectorGroup[]
 ): { [groupId: string]: VectorComponent[] } => {
   const groupedComponents: { [groupId: string]: VectorComponent[] } = {};
   const assignedComponents = new Set<string>();
-  
+
   // Initialize empty arrays for each group
   groups.forEach(group => {
     groupedComponents[group.id] = [];
@@ -37,15 +37,15 @@ export const groupComponents = (
   const sortedGroups = groups.sort((a, b) => {
     const aIsGlobal = a.name === 'Global' || a.id === 'Global';
     const bIsGlobal = b.name === 'Global' || b.id === 'Global';
-    
+
     if (aIsGlobal && !bIsGlobal) return 1;
     if (!aIsGlobal && bIsGlobal) return -1;
-    
+
     // For non-Global groups, prioritize more specific patterns
     // Groups with more specific patterns (fewer wildcards, longer names) come first
     const aSpecificity = a.match_name.replace(/\*/g, '').length;
     const bSpecificity = b.match_name.replace(/\*/g, '').length;
-    
+
     return bSpecificity - aSpecificity;
   });
 
@@ -56,43 +56,43 @@ export const groupComponents = (
     if (assignedComponents.has(component.id)) {
       return;
     }
-    
+
     // Find all matching groups
     const matchingGroups = sortedGroups.filter(group => componentMatchesGroup(component, group));
-    
+
     if (matchingGroups.length > 0) {
       // If multiple matches, prioritize by pattern specificity and position in name
       let bestGroup = matchingGroups[0];
-      
+
       if (matchingGroups.length > 1) {
         // For components with multiple matches, pick the most specific one
         bestGroup = matchingGroups.reduce((best, current) => {
           // Global group should always be last choice
           if (best.name === 'Global' && current.name !== 'Global') return current;
           if (current.name === 'Global' && best.name !== 'Global') return best;
-          
+
           const bestPattern = best.match_name.replace(/\*/g, '');
           const currentPattern = current.match_name.replace(/\*/g, '');
-          
+
           // Wildcard-only patterns are least specific
           if (bestPattern === '' && currentPattern !== '') return current;
           if (currentPattern === '' && bestPattern !== '') return best;
-          
+
           // Check which pattern appears last in the component name (usually more specific)
           const bestIndex = component.name.lastIndexOf(bestPattern);
           const currentIndex = component.name.lastIndexOf(currentPattern);
-          
+
           // Prefer the pattern that appears later in the name, or longer pattern if same position
           if (currentIndex > bestIndex) return current;
           if (bestIndex > currentIndex) return best;
-          
+
           // If same position, prefer longer pattern
           return currentPattern.length > bestPattern.length ? current : best;
         });
-        
+
         console.log(`Component ${component.name} matched multiple groups: [${matchingGroups.map(g => g.name).join(', ')}], selected: ${bestGroup.name}`);
       }
-      
+
       groupedComponents[bestGroup.id].push(component);
       assignedComponents.add(component.id);
       console.log(`Assigned ${component.name} to group ${bestGroup.name}`);
