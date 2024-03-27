@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
-import { ComponentPalette } from './components/palette/ComponentPalette';
 import { PipelineCanvasWithProvider } from './components/canvas/PipelineCanvas';
 import { ConfigEditor } from './components/editors/ConfigEditor';
+import { HeaderMenu } from './components/menu/HeaderMenu';
 import { usePipelineStore } from './stores/pipelineStore';
 import { parseVectorToml, generateVectorToml } from './utils/tomlParser';
 import { arrangeComponents, arrangeComponentsWithGroupsAndAlgorithm } from './utils/layoutUtils';
 import { arrangeComponentsSimpleGroups } from './utils/simpleGroupLayout';
 import { arrangeComponentsDepthBased } from './utils/depthBasedLayout';
+import type { VectorComponent, VectorGroup } from './types/vector';
 
 function App() {
   const { loadPipeline, exportPipeline, clearPipeline, components, connections, groups } = usePipelineStore();
@@ -217,97 +218,22 @@ function App() {
   return (
     <div className="h-screen flex flex-col bg-gray-100">
       {/* Header */}
-      <header className="bg-white border-b border-gray-200 px-6 py-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">Vector Pipeline Editor</h1>
-            <p className="text-sm text-gray-500">Visual editor for Vector.dev configurations</p>
-          </div>
-
-          <div className="flex items-center space-x-4">
-            {/* Import */}
-            <label className="cursor-pointer bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors">
-              Import TOML
-              <input
-                type="file"
-                accept=".toml,.txt"
-                onChange={handleImportToml}
-                className="hidden"
-              />
-            </label>
-
-            {/* Export */}
-            <button
-              onClick={handleExportToml}
-              className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors"
-            >
-              Export TOML
-            </button>
-
-            {/* Load Demo */}
-            <button
-              onClick={handleLoadDemo}
-              className="bg-purple-600 text-white px-4 py-2 rounded-lg hover:bg-purple-700 transition-colors"
-            >
-              Load Demo
-            </button>
-
-            {/* Auto Layout */}
-            <div className="flex gap-2 items-center">
-              <select
-                value={selectedLayout}
-                onChange={(e) => setSelectedLayout(e.target.value)}
-                className="bg-white border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              >
-                <option value="depth-based">Depth-Based (Groups)</option>
-                <option value="simple-groups">Simple Groups</option>
-                <option value="elk-layered">ELK Layered</option>
-                <option value="elk-force">ELK Force</option>
-                <option value="elk-stress">ELK Stress</option>
-                <option value="elk-mrtree">ELK Mr. Tree</option>
-              </select>
-              <button
-                onClick={handleAutoLayout}
-                className="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition-colors"
-                disabled={components.length === 0}
-              >
-                Apply Layout
-              </button>
-            </div>
-
-            {/* Export ELK JSON */}
-            <button
-              onClick={handleExportElkJson}
-              className="bg-orange-600 text-white px-4 py-2 rounded-lg hover:bg-orange-700 transition-colors"
-              disabled={components.length === 0}
-            >
-              Export ELK JSON
-            </button>
-
-            {/* Clear */}
-            <button
-              onClick={clearPipeline}
-              className="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition-colors"
-            >
-              Clear
-            </button>
-          </div>
-        </div>
-
-        {/* Import Error */}
-        {importError && (
-          <div className="mt-4 p-3 bg-red-100 border border-red-300 rounded-lg">
-            <p className="text-red-800 text-sm">{importError}</p>
-          </div>
-        )}
-      </header>
+      <HeaderMenu
+        onImportToml={handleImportToml}
+        onExportToml={handleExportToml}
+        onLoadDemo={handleLoadDemo}
+        onClear={clearPipeline}
+        selectedLayout={selectedLayout}
+        onLayoutChange={setSelectedLayout}
+        onApplyLayout={handleAutoLayout}
+        onExportElkJson={handleExportElkJson}
+        hasComponents={components.length > 0}
+        importError={importError}
+      />
 
       {/* Main Content */}
       <div className="flex-1 flex">
-        {/* Component Palette */}
-        <ComponentPalette />
-
-        {/* Canvas */}
+        {/* Canvas - Now takes full width minus config editor */}
         <PipelineCanvasWithProvider />
 
         {/* Configuration Editor */}

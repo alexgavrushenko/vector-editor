@@ -3,6 +3,122 @@ import type { VectorComponent, VectorConnection, VectorPipeline, GlobalConfig, V
 import { Node, Edge, addEdge, Connection, applyNodeChanges, applyEdgeChanges, NodeChange, EdgeChange, MarkerType } from 'reactflow';
 import { groupComponents } from '../utils/groupUtils';
 
+// Simplified depth calculation functions for store use
+const calculateGlobalDepthsSimple = (
+  components: VectorComponent[],
+  connections: VectorConnection[],
+  _groups: VectorGroup[]
+): Map<string, number> => {
+  const depths = new Map<string, number>();
+  const visited = new Set<string>();
+  const sources = components.filter(comp => !connections.some(conn => conn.target === comp.id));
+  const queue: { id: string; depth: number }[] = sources.map(s => ({ id: s.id, depth: 0 }));
+
+  while (queue.length > 0) {
+    const { id, depth } = queue.shift()!;
+    const currentDepth = depths.get(id) || 0;
+    const newDepth = Math.max(currentDepth, depth);
+
+    if (visited.has(id) && depths.get(id)! >= newDepth) continue;
+    visited.add(id);
+    depths.set(id, newDepth);
+
+    const outputConnections = connections.filter(conn => conn.source === id);
+    for (const conn of outputConnections) {
+      const targetNewDepth = newDepth + 1;
+      if (targetNewDepth > (depths.get(conn.target) || 0)) {
+        queue.push({ id: conn.target, depth: targetNewDepth });
+      }
+    }
+  }
+
+  components.forEach(comp => {
+    if (!depths.has(comp.id)) depths.set(comp.id, 0);
+  });
+
+  return depths;
+};
+
+const calculateGroupDepthsSimple = (
+  _components: VectorComponent[],
+  connections: VectorConnection[],
+  groups: VectorGroup[],
+  globalDepths: Map<string, number>,
+  groupedComponents: { [groupId: string]: VectorComponent[] }
+): Map<string, number> => {
+  const groupDepths = new Map<string, number>();
+
+  for (const group of groups) {
+    const groupComps = groupedComponents[group.id] || [];
+    if (groupComps.length === 0) continue;
+
+    const groupComponentIds = new Set(groupComps.map(c => c.id));
+    const externalInputs = connections.filter(conn => 
+      !groupComponentIds.has(conn.source) && groupComponentIds.has(conn.target)
+    );
+
+    if (externalInputs.length === 0) {
+      groupDepths.set(group.id, 0);
+    } else {
+      const externalSourceDepths = externalInputs.map(conn => globalDepths.get(conn.source) || 0);
+      const minExternalDepth = Math.min(...externalSourceDepths);
+      groupDepths.set(group.id, minExternalDepth + 1);
+    }
+  }
+
+  return groupDepths;
+};
+
+const calculateLocalDepthsSimple = (
+  _components: VectorComponent[],
+  connections: VectorConnection[],
+  groups: VectorGroup[],
+  groupedComponents: { [groupId: string]: VectorComponent[] }
+): Map<string, number> => {
+  const localDepths = new Map<string, number>();
+
+  for (const group of groups) {
+    const groupComps = groupedComponents[group.id] || [];
+    if (groupComps.length === 0) continue;
+
+    const groupComponentIds = new Set(groupComps.map(c => c.id));
+    const internalConnections = connections.filter(conn => 
+      groupComponentIds.has(conn.source) && groupComponentIds.has(conn.target)
+    );
+
+    const groupSources = groupComps.filter(comp => 
+      !internalConnections.some(conn => conn.target === comp.id)
+    );
+
+    const visited = new Set<string>();
+    const queue: { id: string; depth: number }[] = groupSources.map(s => ({ id: s.id, depth: 0 }));
+
+    while (queue.length > 0) {
+      const { id, depth } = queue.shift()!;
+      const currentDepth = localDepths.get(id) || 0;
+      const newDepth = Math.max(currentDepth, depth);
+
+      if (visited.has(id) && localDepths.get(id)! >= newDepth) continue;
+      visited.add(id);
+      localDepths.set(id, newDepth);
+
+      const internalOutputs = internalConnections.filter(conn => conn.source === id);
+      for (const conn of internalOutputs) {
+        const targetNewDepth = newDepth + 1;
+        if (targetNewDepth > (localDepths.get(conn.target) || 0)) {
+          queue.push({ id: conn.target, depth: targetNewDepth });
+        }
+      }
+    }
+
+    groupComps.forEach(comp => {
+      if (!localDepths.has(comp.id)) localDepths.set(comp.id, 0);
+    });
+  }
+
+  return localDepths;
+};
+
 interface PipelineState {
   // React Flow state
   nodes: Node[];
@@ -309,85 +425,27 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
 
   getComponentDepth: (componentId: string) => {
     const { components, connections, groups } = get();
-
-    // Simple BFS depth calculation
-    const depths = new Map<string, number>();
-    const visited = new Set<string>();
-
-    // Find sources (components with no inputs)
-    const sources = components.filter(comp =>
-      !connections.some(conn => conn.target === comp.id)
-    );
-
-    // BFS to calculate depths
-    const queue: { id: string; depth: number }[] = sources.map(s => ({ id: s.id, depth: 0 }));
-
-    while (queue.length > 0) {
-      const { id, depth } = queue.shift()!;
-
-      const currentDepth = depths.get(id) || 0;
-      const newDepth = Math.max(currentDepth, depth);
-
-      if (visited.has(id) && depths.get(id)! >= newDepth) {
-        continue;
-      }
-
-      visited.add(id);
-      depths.set(id, newDepth);
-
-      // Find all components that this one outputs to
-      const outputConnections = connections.filter(conn => conn.source === id);
-      for (const conn of outputConnections) {
-        const targetCurrentDepth = depths.get(conn.target) || 0;
-        const targetNewDepth = newDepth + 1;
-
-        if (targetNewDepth > targetCurrentDepth) {
-          queue.push({ id: conn.target, depth: targetNewDepth });
-        }
-      }
-    }
-
-    // Handle external pipeline links with propagation
-    groups.forEach(group => {
-      if (group.links) {
-        group.links.forEach(link => {
-          if (link.type === 'external pipeline') {
-            const fromDepth = depths.get(link.from);
-            if (fromDepth !== undefined) {
-              const requiredToDepth = fromDepth + 1;
-              const toDepth = depths.get(link.to) || 0;
-              if (requiredToDepth > toDepth) {
-                depths.set(link.to, requiredToDepth);
-
-                // Propagate depth changes to components that depend on this one
-                const propagationQueue: { id: string; depth: number }[] = [{ id: link.to, depth: requiredToDepth }];
-                const propagationVisited = new Set<string>();
-
-                while (propagationQueue.length > 0) {
-                  const { id, depth } = propagationQueue.shift()!;
-
-                  if (propagationVisited.has(id)) continue;
-                  propagationVisited.add(id);
-
-                  const outputConnections = connections.filter(conn => conn.source === id);
-                  for (const conn of outputConnections) {
-                    const currentTargetDepth = depths.get(conn.target) || 0;
-                    const newTargetDepth = depth + 1;
-
-                    if (newTargetDepth > currentTargetDepth) {
-                      depths.set(conn.target, newTargetDepth);
-                      propagationQueue.push({ id: conn.target, depth: newTargetDepth });
-                    }
-                  }
-                }
-              }
-            }
-          }
-        });
-      }
+    
+    // Calculate final display depth (group depth + local depth)
+    const globalDepths = calculateGlobalDepthsSimple(components, connections, groups);
+    const groupedComponents = groupComponents(components, groups);
+    const groupDepths = calculateGroupDepthsSimple(components, connections, groups, globalDepths, groupedComponents);
+    const localDepths = calculateLocalDepthsSimple(components, connections, groups, groupedComponents);
+    
+    // Find which group this component belongs to
+    const componentGroup = groups.find(group => {
+      const groupComps = groupedComponents[group.id] || [];
+      return groupComps.some(c => c.id === componentId);
     });
-
-    return depths.get(componentId) || 0;
+    
+    if (componentGroup) {
+      const groupDepth = groupDepths.get(componentGroup.id) || 0;
+      const localDepth = localDepths.get(componentId) || 0;
+      return groupDepth + localDepth;
+    } else {
+      // Ungrouped component - use global depth
+      return globalDepths.get(componentId) || 0;
+    }
   },
 
   getComponentZ: (componentId: string) => {

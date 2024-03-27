@@ -10,6 +10,7 @@ import { SourceBlock, TransformBlock, SinkBlock, GroupBlock } from '../blocks';
 import { usePipelineStore } from '../../stores/pipelineStore';
 import { VectorComponent } from '../../types';
 import { ComponentDefinition } from '../../data/componentDefinitions';
+import { AddNodeButton } from './AddNodeButton';
 
 const nodeTypes = {
   source: SourceBlock,
@@ -79,7 +80,12 @@ export const PipelineCanvas: React.FC = () => {
   }, [addComponent]);
 
   return (
-    <div className="flex-1 h-full" ref={reactFlowWrapper}>
+    <div className="flex-1 h-full relative" ref={reactFlowWrapper}>
+      {/* Add Node Button - Positioned in top-left corner */}
+      <div className="absolute top-4 left-4 z-10">
+        <AddNodeButton />
+      </div>
+      
       <ReactFlow
         nodes={nodes}
         edges={edges}

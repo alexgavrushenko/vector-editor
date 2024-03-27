@@ -1,4 +1,4 @@
-import type { VectorComponent, VectorConnection } from '../types/vector';
+import type { VectorComponent, VectorConnection, VectorComponentConfig } from '../types/vector';
 
 interface TomlConfig {
   sources?: { [key: string]: Record<string, unknown> };
@@ -21,7 +21,7 @@ export const convertTomlToGraph = (parsed: TomlConfig): { components: VectorComp
       const component: VectorComponent = {
         id: name,
         type: 'source',
-        subtype: config.type,
+        subtype: (config.type as string) || 'unknown',
         name,
         position: { x: 0, y: 0 },
         config: { ...config },
@@ -40,7 +40,7 @@ export const convertTomlToGraph = (parsed: TomlConfig): { components: VectorComp
       const component: VectorComponent = {
         id: name,
         type: 'transform',
-        subtype: config.type,
+        subtype: (config.type as string) || 'unknown',
         name,
         position: { x: 0, y: 0 },
         config: { ...config },
@@ -53,7 +53,7 @@ export const convertTomlToGraph = (parsed: TomlConfig): { components: VectorComp
       // Handle route transforms with multiple outputs
       if (config.type === 'route' && config.route) {
         component.outputs = Object.keys(config.route);
-        component.config = config.route;
+        component.config = (config.route as VectorComponentConfig) || {};
       }
 
       components.push(component);
@@ -73,7 +73,7 @@ export const convertTomlToGraph = (parsed: TomlConfig): { components: VectorComp
       const component: VectorComponent = {
         id: name,
         type: 'sink',
-        subtype: config.type,
+        subtype: (config.type as string) || 'unknown',
         name,
         position: { x: 0, y: 0 },
         config: { ...config },

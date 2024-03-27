@@ -3,209 +3,326 @@ import { groupComponents } from './groupUtils';
 
 interface LayoutNode {
   component: VectorComponent;
-  depth: number;
-  z: number;
+  localDepth: number;  // Depth within group (group-local)
+  globalDepth: number; // Global depth for cross-group positioning
+  z: number;           // Z-index within group
 }
 
 /**
- * Calculate depth based on inputs - how many steps from sources
+ * Calculate global depths first for cross-group relationships
  */
-const calculateDepth = (
+const calculateGlobalDepths = (
   components: VectorComponent[],
   connections: VectorConnection[],
   groups: VectorGroup[] = []
 ): Map<string, number> => {
-  const depths = new Map<string, number>();
+  const globalDepths = new Map<string, number>();
   const visited = new Set<string>();
 
-  // Find sources (components with no inputs)
+  // Create additional connections from group links
+  const groupLinkConnections: VectorConnection[] = [];
+  for (const group of groups) {
+    if (group.links) {
+      for (const link of group.links) {
+        groupLinkConnections.push({
+          id: `group-link-${link.from}-${link.to}`,
+          source: link.from,
+          target: link.to,
+          sourceHandle: 'output',
+          targetHandle: 'input'
+        });
+        console.log(`Global depth: Added group link ${link.from} -> ${link.to}`);
+      }
+    }
+  }
+
+  // Combine regular connections with group links
+  const allConnections = [...connections, ...groupLinkConnections];
+
+  // Find sources (components with no inputs from either regular connections or group links)
   const sources = components.filter(comp =>
-    !connections.some(conn => conn.target === comp.id)
+    !allConnections.some(conn => conn.target === comp.id)
   );
 
+  console.log('=== GLOBAL DEPTH CALCULATION ===');
   console.log('Sources found:', sources.map(s => s.name));
 
-  // BFS to calculate depths
+  // BFS to calculate global depths
   const queue: { id: string; depth: number }[] = sources.map(s => ({ id: s.id, depth: 0 }));
-  console.log('Starting BFS with sources:', sources.map(s => `${s.name}:0`));
 
   while (queue.length > 0) {
     const { id, depth } = queue.shift()!;
 
-    // Always update depth to maximum seen so far (to handle components with multiple inputs)
-    const currentDepth = depths.get(id) || 0;
+    const currentDepth = globalDepths.get(id) || 0;
     const newDepth = Math.max(currentDepth, depth);
 
-    if (visited.has(id) && depths.get(id)! >= newDepth) {
+    if (visited.has(id) && globalDepths.get(id)! >= newDepth) {
       continue;
     }
 
     visited.add(id);
-    depths.set(id, newDepth);
-    console.log(`Set depth: ${id} = ${newDepth} (was ${currentDepth})`);
+    globalDepths.set(id, newDepth);
+    console.log(`Global depth: ${id} = ${newDepth}`);
 
     // Find all components that this one outputs to
-    const outputConnections = connections.filter(conn => conn.source === id);
-    console.log(`  Output connections from ${id}:`, outputConnections.map(c => `${c.source}->${c.target}${c.sourceHandle ? '.' + c.sourceHandle : ''}`));
-
+    const outputConnections = allConnections.filter(conn => conn.source === id);
     for (const conn of outputConnections) {
-      const targetCurrentDepth = depths.get(conn.target) || 0;
+      const targetCurrentDepth = globalDepths.get(conn.target) || 0;
       const targetNewDepth = newDepth + 1;
 
-      // Always add to queue if we can increase the target's depth
       if (targetNewDepth > targetCurrentDepth) {
-        console.log(`  Queuing: ${conn.target} with depth ${targetNewDepth} (current: ${targetCurrentDepth})`);
         queue.push({ id: conn.target, depth: targetNewDepth });
-      } else {
-        console.log(`  Skipping: ${conn.target} already has depth ${targetCurrentDepth} >= ${targetNewDepth}`);
       }
     }
   }
 
   // Handle any unconnected components
   components.forEach(comp => {
-    if (!depths.has(comp.id)) {
-      depths.set(comp.id, 0);
+    if (!globalDepths.has(comp.id)) {
+      globalDepths.set(comp.id, 0);
     }
   });
 
-  // Process group links (external pipeline links)
-  groups.forEach(group => {
-    if (group.links) {
-      group.links.forEach(link => {
-        if (link.type === 'external pipeline') {
-          console.log(`Processing external pipeline link: ${link.from} -> ${link.to}`);
+  // Process group links (external pipeline links) - TODO: Re-implement with proper types
+  // This is temporarily disabled to fix the immediate error
+  // External pipeline links will be handled by group depth calculation instead
 
-          const fromDepth = depths.get(link.from);
-          const toDepth = depths.get(link.to);
-
-          if (fromDepth !== undefined) {
-            const requiredToDepth = fromDepth + 1;
-
-            if (toDepth === undefined || toDepth < requiredToDepth) {
-              console.log(`Setting ${link.to} depth to ${requiredToDepth} (was ${toDepth})`);
-              depths.set(link.to, requiredToDepth);
-
-              // Propagate depth changes to components that depend on this one
-              const queue: { id: string; depth: number }[] = [{ id: link.to, depth: requiredToDepth }];
-              const propagationVisited = new Set<string>();
-
-              while (queue.length > 0) {
-                const { id, depth } = queue.shift()!;
-
-                if (propagationVisited.has(id)) continue;
-                propagationVisited.add(id);
-
-                const outputConnections = connections.filter(conn => conn.source === id);
-                for (const conn of outputConnections) {
-                  const currentTargetDepth = depths.get(conn.target) || 0;
-                  const newTargetDepth = depth + 1;
-
-                  // Always propagate if new depth is higher
-                  if (newTargetDepth > currentTargetDepth) {
-                    console.log(`  Propagating depth: ${conn.target} from ${currentTargetDepth} to ${newTargetDepth}`);
-                    depths.set(conn.target, newTargetDepth);
-                    queue.push({ id: conn.target, depth: newTargetDepth });
-                  }
-                }
-              }
-            } else {
-              console.log(`${link.to} already has correct depth ${toDepth} >= ${requiredToDepth}`);
-            }
-          } else {
-            console.log(`Warning: External pipeline link source ${link.from} not found in depths`);
-          }
-        }
-      });
-    }
-  });
-
-  console.log('Final calculated depths after group links:', Array.from(depths.entries()));
-
-  // Debug specific components
-  const debugComponents = ['prepare_output', 'logformatter_output', 'send_to_logformatter'];
-  debugComponents.forEach(comp => {
-    if (depths.has(comp)) {
-      console.log(`Depth debug - ${comp}: ${depths.get(comp)}`);
-    }
-  });
-
-  return depths;
+  console.log('Global depths calculated:', Array.from(globalDepths.entries()));
+  return globalDepths;
 };
 
 /**
- * Calculate z-index for vertical positioning within groups (group-local)
- * z = max(z_of_inputs_recursive) + (any input has depth < own_depth-1 ? 1 : 0)
- * Then normalize so each group has at least one component with z=0
+ * Calculate group depths based on minimum external input depth + 1
+ */
+const calculateGroupDepths = (
+  _components: VectorComponent[],
+  connections: VectorConnection[],
+  groups: VectorGroup[],
+  globalDepths: Map<string, number>,
+  groupedComponents: { [groupId: string]: VectorComponent[] }
+): Map<string, number> => {
+  const groupDepths = new Map<string, number>();
+
+  console.log('=== GROUP DEPTH CALCULATION ===');
+
+  for (const group of groups) {
+    const groupComps = groupedComponents[group.id] || [];
+    if (groupComps.length === 0) continue;
+
+    // Find external inputs to this group
+    const groupComponentIds = new Set(groupComps.map(c => c.id));
+    const externalInputs = connections.filter(conn => 
+      !groupComponentIds.has(conn.source) && groupComponentIds.has(conn.target)
+    );
+    
+    // Also check for external pipeline links in group definition
+    let hasExternalPipelineLinks = false;
+    if (group.links) {
+      for (const link of group.links) {
+        if (link.type === 'external pipeline') {
+          hasExternalPipelineLinks = true;
+          // Find the 'from' component depth and ensure 'to' component is at from+1
+          const fromDepth = globalDepths.get(link.from) || 0;
+          const toComponent = groupComps.find(c => c.id === link.to);
+          if (toComponent) {
+            const requiredGroupDepth = fromDepth + 1;
+            console.log(`External pipeline link: ${link.from}(${fromDepth}) -> ${link.to}, requiring group depth ${requiredGroupDepth}`);
+            // This will influence the final group depth calculation
+          }
+        }
+      }
+    }
+
+    if (externalInputs.length === 0 && !hasExternalPipelineLinks) {
+      // No external inputs - this is a source group
+      groupDepths.set(group.id, 0);
+      console.log(`Group ${group.name}: depth=0 (source group)`);
+    } else {
+      // Find minimum depth of external input sources + 1
+      let minExternalDepth = 0;
+      
+      if (externalInputs.length > 0) {
+        const externalSourceDepths = externalInputs.map(conn => globalDepths.get(conn.source) || 0);
+        minExternalDepth = Math.min(...externalSourceDepths);
+      }
+      
+      // Also consider external pipeline links
+      if (group.links) {
+        for (const link of group.links) {
+          if (link.type === 'external pipeline') {
+            const fromDepth = globalDepths.get(link.from) || 0;
+            minExternalDepth = Math.max(minExternalDepth, fromDepth);
+          }
+        }
+      }
+      
+      const groupDepth = minExternalDepth + 1;
+      
+      groupDepths.set(group.id, groupDepth);
+      console.log(`Group ${group.name}: depth=${groupDepth} (min external input: ${minExternalDepth})`);
+      console.log(`  External inputs:`, externalInputs.map(conn => `${conn.source}(${globalDepths.get(conn.source)})->${conn.target}`));
+    }
+  }
+
+  return groupDepths;
+};
+
+/**
+ * Calculate local depths within each group
+ */
+const calculateLocalDepths = (
+  _components: VectorComponent[],
+  connections: VectorConnection[],
+  groups: VectorGroup[],
+  groupedComponents: { [groupId: string]: VectorComponent[] }
+): Map<string, number> => {
+  const localDepths = new Map<string, number>();
+
+  console.log('=== LOCAL DEPTH CALCULATION ===');
+
+  // Process each group separately
+  for (const group of groups) {
+    const groupComps = groupedComponents[group.id] || [];
+    if (groupComps.length === 0) continue;
+
+    console.log(`Processing group ${group.name} with ${groupComps.length} components`);
+
+    // Find internal connections within this group
+    const groupComponentIds = new Set(groupComps.map(c => c.id));
+    const internalConnections = connections.filter(conn => 
+      groupComponentIds.has(conn.source) && groupComponentIds.has(conn.target)
+    );
+    
+    // Add group internal links as additional connections
+    // But exclude "external pipeline" links as they represent connections outside Vector
+    const groupInternalLinks: VectorConnection[] = [];
+    if (group.links) {
+      for (const link of group.links) {
+        // Only process truly internal links (both components in group AND not external pipeline)
+        if (groupComponentIds.has(link.from) && 
+            groupComponentIds.has(link.to) && 
+            link.type !== 'external pipeline') {
+          groupInternalLinks.push({
+            id: `group-link-${link.from}-${link.to}`,
+            source: link.from,
+            target: link.to,
+            sourceHandle: 'output',
+            targetHandle: 'input'
+          });
+          console.log(`  Added group internal link: ${link.from} -> ${link.to} (type: ${link.type})`);
+        } else if (link.type === 'external pipeline') {
+          console.log(`  Skipping external pipeline link: ${link.from} -> ${link.to} (handled at global level)`);
+        }
+      }
+    }
+    
+    // Combine regular connections with group internal links
+    const allInternalConnections = [...internalConnections, ...groupInternalLinks];
+
+    // Find group sources (components with no internal inputs)
+    const groupSources = groupComps.filter(comp => 
+      !allInternalConnections.some(conn => conn.target === comp.id)
+    );
+
+    console.log(`  Group sources:`, groupSources.map(s => s.name));
+
+    // BFS within group to calculate local depths
+    const visited = new Set<string>();
+    const queue: { id: string; depth: number }[] = groupSources.map(s => ({ id: s.id, depth: 0 }));
+
+    while (queue.length > 0) {
+      const { id, depth } = queue.shift()!;
+
+      const currentDepth = localDepths.get(id) || 0;
+      const newDepth = Math.max(currentDepth, depth);
+
+      if (visited.has(id) && localDepths.get(id)! >= newDepth) {
+        continue;
+      }
+
+      visited.add(id);
+      localDepths.set(id, newDepth);
+      console.log(`  Local depth: ${id} = ${newDepth}`);
+
+      // Find internal outputs from this component
+      const internalOutputs = allInternalConnections.filter(conn => conn.source === id);
+      for (const conn of internalOutputs) {
+        const targetCurrentDepth = localDepths.get(conn.target) || 0;
+        const targetNewDepth = newDepth + 1;
+
+        if (targetNewDepth > targetCurrentDepth) {
+          queue.push({ id: conn.target, depth: targetNewDepth });
+        }
+      }
+    }
+
+    // Handle any unconnected components within group
+    groupComps.forEach(comp => {
+      if (!localDepths.has(comp.id)) {
+        localDepths.set(comp.id, 0);
+        console.log(`  Local depth: ${comp.id} = 0 (unconnected)`);
+      }
+    });
+  }
+
+  return localDepths;
+};
+
+/**
+ * Calculate z-index for vertical positioning within groups
+ * New rule: if multiple components have same local depth within group, increment z
  */
 const calculateZ = (
   components: VectorComponent[],
-  connections: VectorConnection[],
-  depths: Map<string, number>,
-  groups: VectorGroup[]
+  _connections: VectorConnection[],
+  localDepths: Map<string, number>,
+  groups: VectorGroup[],
+  groupedComponents: { [groupId: string]: VectorComponent[] }
 ): Map<string, number> => {
   const zValues = new Map<string, number>();
-  const visited = new Set<string>();
 
-  // Sort components by depth to process in order
-  const componentsByDepth = components.sort((a, b) => {
-    const aDepth = depths.get(a.id) || 0;
-    const bDepth = depths.get(b.id) || 0;
-    return aDepth - bDepth;
-  });
+  console.log('=== Z-INDEX CALCULATION ===');
 
-  const calculateZRecursive = (componentId: string): number => {
-    if (visited.has(componentId)) {
-      return zValues.get(componentId) || 0;
-    }
+  // Process each group separately
+  for (const group of groups) {
+    const groupComps = groupedComponents[group.id] || [];
+    if (groupComps.length === 0) continue;
 
-    visited.add(componentId);
+    console.log(`Processing Z for group ${group.name}`);
 
-    const component = components.find(c => c.id === componentId);
-    if (!component) {
-      zValues.set(componentId, 0);
-      return 0;
-    }
-
-    const componentDepth = depths.get(componentId) || 0;
-
-    // Find input connections to this component
-    const inputConnections = connections.filter(conn => conn.target === componentId);
-
-    if (inputConnections.length === 0) {
-      // No inputs - this is a source, z = 0
-      zValues.set(componentId, 0);
-      return 0;
-    }
-
-    // Calculate z values for all input sources
-    const inputZValues = inputConnections.map(conn => calculateZRecursive(conn.source));
-    const maxInputZ = Math.max(...inputZValues, 0);
-
-    // Check if any input has depth < (component depth - 1) - indicates skipping pipeline stages
-    const hasSkippedInput = inputConnections.some(conn => {
-      const inputDepth = depths.get(conn.source) || 0;
-      return inputDepth < (componentDepth - 1);
+      // Group components by their local depth within the group
+    const depthGroups = new Map<number, VectorComponent[]>();
+    groupComps.forEach(comp => {
+      const localDepth = localDepths.get(comp.id) || 0;
+      if (!depthGroups.has(localDepth)) {
+        depthGroups.set(localDepth, []);
+      }
+      depthGroups.get(localDepth)!.push(comp);
     });
 
-    // Apply the new rule: z = max(z_inputs) + (any input has depth < own_depth-1 ? 1 : 0)
-    const z = maxInputZ + (hasSkippedInput ? 1 : 0);
+    console.log(`  Depth groups:`, Array.from(depthGroups.entries()).map(([localDepth, comps]) => 
+      `depth ${localDepth}: [${comps.map(c => c.name).join(', ')}]`
+    ));
 
-    console.log(`Z calculation for ${componentId} (depth=${componentDepth}): inputs=${inputConnections.length}, maxInputZ=${maxInputZ}, hasSkippedInput=${hasSkippedInput}, final z=${z}`);
+    // Calculate z for each depth group
+    depthGroups.forEach((comps, depth) => {
+      if (comps.length === 1) {
+        // Single component at this depth - z = 0
+        zValues.set(comps[0].id, 0);
+        console.log(`  ${comps[0].name}: z=0 (single at depth ${depth})`);
+      } else {
+        // Multiple components at same depth - assign incrementing z values
+        // Sort by some deterministic order (e.g., name)
+        const sortedComps = comps.sort((a, b) => a.name.localeCompare(b.name));
+        sortedComps.forEach((comp, index) => {
+          zValues.set(comp.id, index);
+          console.log(`  ${comp.name}: z=${index} (${index + 1}/${comps.length} at depth ${depth})`);
+        });
+      }
+    });
+  }
 
-    zValues.set(componentId, z);
-    return z;
-  };
-
-  // Calculate z for all components
-  componentsByDepth.forEach(component => {
-    calculateZRecursive(component.id);
-  });
-
-  // Normalize z-values to be group-local (each group should have at least one z=0)
-  const groupedComponents = groupComponents(components, groups);
-
-  // Add ungrouped components to Global group
+  // Handle ungrouped components
   const ungroupedComponents = components.filter(component =>
     !groups.some(group => {
       const groupComps = groupedComponents[group.id];
@@ -214,108 +331,106 @@ const calculateZ = (
   );
 
   if (ungroupedComponents.length > 0) {
-    groupedComponents['Global'] = ungroupedComponents;
-  }
-
-  // Normalize z-values within each group
-  Object.entries(groupedComponents).forEach(([groupId, groupComps]) => {
-    if (groupComps.length === 0) return;
-
-    const groupZValues = groupComps.map(comp => zValues.get(comp.id) || 0);
-    const minZ = Math.min(...groupZValues);
-
-    // Shift all z-values in this group so minimum becomes 0
-    groupComps.forEach(comp => {
-      const currentZ = zValues.get(comp.id) || 0;
-      const normalizedZ = currentZ - minZ;
-      zValues.set(comp.id, normalizedZ);
+    console.log('Processing Z for ungrouped components');
+    // Group by local depth
+    const depthGroups = new Map<number, VectorComponent[]>();
+    ungroupedComponents.forEach(comp => {
+      const localDepth = localDepths.get(comp.id) || 0;
+      if (!depthGroups.has(localDepth)) {
+        depthGroups.set(localDepth, []);
+      }
+      depthGroups.get(localDepth)!.push(comp);
     });
 
-    console.log(`Group ${groupId} z-values normalized: min was ${minZ}, now starts at 0`);
-  });
+    depthGroups.forEach((comps) => {
+      if (comps.length === 1) {
+        zValues.set(comps[0].id, 0);
+      } else {
+        const sortedComps = comps.sort((a, b) => a.name.localeCompare(b.name));
+        sortedComps.forEach((comp, index) => {
+          zValues.set(comp.id, index);
+        });
+      }
+    });
+  }
 
-  console.log('Final normalized Z values:', Array.from(zValues.entries()));
+  console.log('Final Z values:', Array.from(zValues.entries()));
   return zValues;
 };
 
 /**
- * Calculate row based on output index for components with multiple outputs
+ * Create layout nodes with both local and global depth information
  */
-const calculateRows = (
+const createLayoutNodes = (
   components: VectorComponent[],
-  _connections: VectorConnection[],
-  depths: Map<string, number>,
-  zValues: Map<string, number>,
-  // _groups: VectorGroup[] - unused parameter
+  localDepths: Map<string, number>,
+  globalDepths: Map<string, number>,
+  zValues: Map<string, number>
 ): LayoutNode[] => {
   const nodes: LayoutNode[] = [];
 
-  // Group by depth (column)
-  const depthGroups = new Map<number, VectorComponent[]>();
+  console.log('=== CREATING LAYOUT NODES ===');
+
   components.forEach(comp => {
-    const depth = depths.get(comp.id) || 0;
-    if (!depthGroups.has(depth)) {
-      depthGroups.set(depth, []);
-    }
-    depthGroups.get(depth)!.push(comp);
-  });
+    const localDepth = localDepths.get(comp.id) || 0;
+    const globalDepth = globalDepths.get(comp.id) || 0;
+    const z = zValues.get(comp.id) || 0;
 
-  console.log('Components by depth:', Array.from(depthGroups.entries()).map(([depth, comps]) =>
-    [depth, comps.map(c => c.name)]
-  ));
-
-  // Create layout nodes with simplified structure
-  depthGroups.forEach((comps) => {
-    comps.forEach(comp => {
-      const globalDepth = depths.get(comp.id) || 0;
-      const z = zValues.get(comp.id) || 0;
-
-      nodes.push({
-        component: comp,
-        depth: globalDepth,
-        z: z
-      });
+    nodes.push({
+      component: comp,
+      localDepth,
+      globalDepth,
+      z
     });
+
+    console.log(`${comp.name}: localDepth=${localDepth}, globalDepth=${globalDepth}, z=${z}`);
   });
 
-  console.log('Initial layout nodes:', nodes.map(n => ({
-    name: n.component.name,
-    depth: n.depth,
-    z: n.z
-  })));
-
   return nodes;
 };
 
-/**
- * Sort rows by number of elements (descending) and reassign row indices
- */
-const optimizeRows = (nodes: LayoutNode[]): LayoutNode[] => {
-  // Since z-index is now group-local and directly determines position,
-  // no optimization is needed - just return nodes as-is
-  console.log('Layout nodes (no optimization needed):', nodes.map(n => ({
-    name: n.component.name,
-    depth: n.depth,
-    z: n.z
-  })));
-
-  return nodes;
-};
 
 /**
- * Convert layout nodes to positioned components
+ * Convert layout nodes to positioned components using local depths within groups
  */
-const positionComponents = (nodes: LayoutNode[]): VectorComponent[] => {
+const positionComponents = (
+  nodes: LayoutNode[],
+  groups: VectorGroup[],
+  groupedComponents: { [groupId: string]: VectorComponent[] },
+  groupDepths: Map<string, number>
+): VectorComponent[] => {
   const COLUMN_WIDTH = 300;
   const ROW_HEIGHT = 150;
 
-  return nodes.map(node => ({
-    ...node.component,
-    position: {
-      x: node.depth * COLUMN_WIDTH,
-      y: node.z * ROW_HEIGHT
+  console.log('=== POSITIONING COMPONENTS ===');
+
+  return nodes.map(node => {
+    // Find which group this component belongs to
+    const componentGroup = groups.find(group => {
+      const groupComps = groupedComponents[group.id] || [];
+      return groupComps.some(c => c.id === node.component.id);
+    });
+
+    let x, y;
+
+    if (componentGroup) {
+      // Component is in a group - use group depth + local depth
+      const groupDepth = groupDepths.get(componentGroup.id) || 0;
+      x = (groupDepth + node.localDepth) * COLUMN_WIDTH;
+      y = node.z * ROW_HEIGHT;
+      console.log(`${node.component.name}: group=${componentGroup.name}, groupDepth=${groupDepth}, localDepth=${node.localDepth}, x=${x}, y=${y}`);
+    } else {
+      // Ungrouped component - use global depth
+      x = node.globalDepth * COLUMN_WIDTH;
+      y = node.z * ROW_HEIGHT;
+      console.log(`${node.component.name}: ungrouped, globalDepth=${node.globalDepth}, x=${x}, y=${y}`);
     }
-  }));
+
+    return {
+      ...node.component,
+      position: { x, y }
+    };
+  });
 };
 
 /**
@@ -383,58 +498,6 @@ const countGroupOutgoingConnections = (
   ).length;
 };
 
-/**
- * Calculate minimum depth of components in a group using global depths
- * For service groups, use the sink depth as the group's base depth
- */
-const calculateGroupMinDepth = (
-  groupComponents: VectorComponent[],
-  globalDepths: Map<string, number>,
-  groupType: 'service' | 'subsystem'
-): number => {
-  if (groupComponents.length === 0) return 0;
-
-  // Get component depths
-  const componentDepths = groupComponents.map(c => ({
-    component: c,
-    depth: globalDepths.get(c.id) || 0
-  }));
-
-  if (groupType === 'service') {
-    // For service groups, use the sink depth as the base depth (where the service receives input)
-    const sinks = componentDepths.filter(cd => cd.component.type === 'sink');
-
-    if (sinks.length > 0) {
-      const minSinkDepth = Math.min(...sinks.map(cd => cd.depth));
-
-      console.log(`Service group depth calculation:`, {
-        sinks: sinks.map(cd => ({ name: cd.component.name, depth: cd.depth })),
-        minSinkDepth,
-        selectedDepth: minSinkDepth
-      });
-
-      console.log(`Service group min depth calculation:`, {
-        components: groupComponents.map(c => c.name),
-        finalMinDepth: minSinkDepth
-      });
-
-      return minSinkDepth;
-    }
-  }
-
-  // Default calculation for non-service groups
-  const groupDepths = componentDepths.map(cd => cd.depth);
-  const minDepth = Math.min(...groupDepths);
-
-  console.log(`Group min depth calculation:`, {
-    type: groupType,
-    components: groupComponents.map(c => c.name),
-    depths: componentDepths.map(cd => ({ name: cd.component.name, depth: cd.depth })),
-    minDepth
-  });
-
-  return minDepth;
-};
 
 /**
  * Align groups vertically based on type and outgoing connections
@@ -443,10 +506,12 @@ const alignGroups = (
   groups: VectorGroup[],
   groupedComponents: { [groupId: string]: VectorComponent[] },
   connections: VectorConnection[],
-  globalDepths: Map<string, number>
+  groupDepths: Map<string, number>
 ): VectorGroup[] => {
   const GROUP_VERTICAL_SPACING = 200;
   const DEPTH_HORIZONTAL_SPACING = 300;
+
+  console.log('=== ALIGNING GROUPS ===');
 
   // Categorize groups
   const globalGroup = groups.find(g => g.name === 'Global' || g.id === 'Global');
@@ -472,10 +537,9 @@ const alignGroups = (
 
   // Global group at the top/center
   if (globalGroup) {
-    const globalComponents = groupedComponents[globalGroup.id] || [];
-    const minDepth = calculateGroupMinDepth(globalComponents, globalDepths, globalGroup.type);
-    const groupX = minDepth * DEPTH_HORIZONTAL_SPACING;
-    const outgoing = countGroupOutgoingConnections(globalComponents, connections);
+    const groupDepth = groupDepths.get(globalGroup.id) || 0;
+    const groupX = groupDepth * DEPTH_HORIZONTAL_SPACING;
+    const outgoing = countGroupOutgoingConnections(groupedComponents[globalGroup.id] || [], connections);
 
     alignedGroups.push({
       ...globalGroup,
@@ -484,25 +548,19 @@ const alignGroups = (
 
     const groupHeight = globalGroup.size?.height || 150;
     currentY += groupHeight + GROUP_VERTICAL_SPACING;
-    console.log(`Global group positioned at (${groupX}, 0), size: ${globalGroup.size?.height}x${globalGroup.size?.width}, minDepth: ${minDepth}, outgoing: ${outgoing}`);
+    console.log(`Global group positioned at (${groupX}, 0), depth: ${groupDepth}, outgoing: ${outgoing}`);
   }
 
   // Service groups below Global
   for (const group of sortedServiceGroups) {
-    const groupComponents = groupedComponents[group.id] || [];
-    const minDepth = calculateGroupMinDepth(groupComponents, globalDepths, group.type);
-    const groupX = minDepth * DEPTH_HORIZONTAL_SPACING;
-    const outgoing = countGroupOutgoingConnections(groupComponents, connections);
+    const groupDepth = groupDepths.get(group.id) || 0;
+    const groupX = groupDepth * DEPTH_HORIZONTAL_SPACING;
+    const outgoing = countGroupOutgoingConnections(groupedComponents[group.id] || [], connections);
 
     // Debug logformatter group positioning
     if (group.name === 'logformatter') {
       console.log(`=== LOGFORMATTER GROUP DEBUG ===`);
-      console.log('Group components:', groupComponents.map(c => ({
-        name: c.name,
-        type: c.type,
-        depth: globalDepths.get(c.id)
-      })));
-      console.log('Calculated minDepth:', minDepth);
+      console.log('Group depth:', groupDepth);
       console.log('DEPTH_HORIZONTAL_SPACING:', DEPTH_HORIZONTAL_SPACING);
       console.log('Calculated groupX:', groupX);
       console.log('Expected column (groupX/300):', groupX / 300);
@@ -515,15 +573,14 @@ const alignGroups = (
 
     const groupHeight = group.size?.height || 150;
     currentY += groupHeight + GROUP_VERTICAL_SPACING;
-    console.log(`Service group ${group.name} positioned at (${groupX}, ${currentY - groupHeight - GROUP_VERTICAL_SPACING}), size: ${group.size?.height}x${group.size?.width}, minDepth: ${minDepth}, outgoing: ${outgoing}`);
+    console.log(`Service group ${group.name} positioned at (${groupX}, ${currentY - groupHeight - GROUP_VERTICAL_SPACING}), depth: ${groupDepth}, outgoing: ${outgoing}`);
   }
 
   // Other groups below services
   for (const group of sortedOtherGroups) {
-    const groupComponents = groupedComponents[group.id] || [];
-    const minDepth = calculateGroupMinDepth(groupComponents, globalDepths, group.type);
-    const groupX = minDepth * DEPTH_HORIZONTAL_SPACING;
-    const outgoing = countGroupOutgoingConnections(groupComponents, connections);
+    const groupDepth = groupDepths.get(group.id) || 0;
+    const groupX = groupDepth * DEPTH_HORIZONTAL_SPACING;
+    const outgoing = countGroupOutgoingConnections(groupedComponents[group.id] || [], connections);
 
     alignedGroups.push({
       ...group,
@@ -532,7 +589,7 @@ const alignGroups = (
 
     const groupHeight = group.size?.height || 150;
     currentY += groupHeight + GROUP_VERTICAL_SPACING;
-    console.log(`Other group ${group.name} positioned at (${groupX}, ${currentY - groupHeight - GROUP_VERTICAL_SPACING}), size: ${group.size?.height}x${group.size?.width}, minDepth: ${minDepth}, outgoing: ${outgoing}`);
+    console.log(`Other group ${group.name} positioned at (${groupX}, ${currentY - groupHeight - GROUP_VERTICAL_SPACING}), depth: ${groupDepth}, outgoing: ${outgoing}`);
   }
 
   return alignedGroups;
@@ -545,8 +602,10 @@ const layoutGroupComponents = async (
   groupComponents: VectorComponent[],
   connections: VectorConnection[],
   groupInfo: VectorGroup,
+  localDepths: Map<string, number>,
   globalDepths: Map<string, number>,
-  globalZValues: Map<string, number>
+  zValues: Map<string, number>,
+  _groupDepths: Map<string, number>
 ): Promise<VectorComponent[]> => {
   if (groupComponents.length === 0) return [];
 
@@ -555,11 +614,11 @@ const layoutGroupComponents = async (
 
   // Filter connections to only those within this group
   const groupComponentIds = new Set(groupComponents.map(c => c.id));
-  const groupConnections = connections.filter(conn =>
+  const _groupConnections = connections.filter(conn =>
     groupComponentIds.has(conn.source) && groupComponentIds.has(conn.target)
   );
 
-  console.log('Group internal connections:', groupConnections.length);
+  console.log('Group internal connections:', _groupConnections.length);
 
   // For service groups, use relative positioning within the group
   if (groupInfo.type === 'service') {
@@ -588,19 +647,23 @@ const layoutGroupComponents = async (
     return positionedComponents;
   }
 
-  // Use global depths for non-service groups
-  console.log('Using global depths for group layout:',
-    groupComponents.map(c => ({ name: c.name, globalDepth: globalDepths.get(c.id) || 0 }))
+  // Use new depth system for non-service groups
+  console.log('Using new depth system for group layout:',
+    groupComponents.map(c => ({ 
+      name: c.name, 
+      localDepth: localDepths.get(c.id) || 0,
+      globalDepth: globalDepths.get(c.id) || 0,
+      z: zValues.get(c.id) || 0
+    }))
   );
 
-  // Calculate layout nodes for this group using global depths and z values
-  const layoutNodes = calculateRows(groupComponents, groupConnections, globalDepths, globalZValues, [groupInfo]);
+  // Create layout nodes for this group
+  const layoutNodes = createLayoutNodes(groupComponents, localDepths, globalDepths, zValues);
 
-  // Optimize rows within group
-  const optimizedNodes = optimizeRows(layoutNodes);
-
-  // Position components within group (starting from 0,0)
-  const positionedComponents = positionComponents(optimizedNodes);
+  // Position components within group (starting from 0,0) - use empty group depths for relative positioning
+  const tempGroupDepths = new Map<string, number>();
+  tempGroupDepths.set(groupInfo.id, 0); // Start from 0 for relative positioning within group
+  const positionedComponents = positionComponents(layoutNodes, [groupInfo], { [groupInfo.id]: groupComponents }, tempGroupDepths);
 
   console.log(`Group ${groupInfo.name} positioned components:`,
     positionedComponents.map(c => ({ name: c.name, pos: c.position }))
@@ -639,23 +702,25 @@ export const arrangeComponentsDepthBased = async (
     });
   }
 
-  // Step 2: Calculate global depths before grouping
-  const globalDepths = calculateDepth(components, connections, extendedGroups);
-  console.log('Global depths calculated:', Array.from(globalDepths.entries()));
-
-  // Step 3: Calculate z-index for vertical positioning within groups (group-local)
-  const globalZValues = calculateZ(components, connections, globalDepths, extendedGroups);
-  console.log('Global Z values calculated:', Array.from(globalZValues.entries()));
-
-  // Step 4: Group components first
+  // Step 2: Calculate depths using new system
+  const globalDepths = calculateGlobalDepths(components, connections, extendedGroups);
   const groupedComponents = groupComponents(components, extendedGroups);
+  const groupDepths = calculateGroupDepths(components, connections, extendedGroups, globalDepths, groupedComponents);
+  const localDepths = calculateLocalDepths(components, connections, extendedGroups, groupedComponents);
+  const zValues = calculateZ(components, connections, localDepths, extendedGroups, groupedComponents);
+
+  console.log('Depth calculation complete:');
+  console.log('- Global depths:', Array.from(globalDepths.entries()));
+  console.log('- Group depths:', Array.from(groupDepths.entries()));
+  console.log('- Local depths:', Array.from(localDepths.entries()));
+  console.log('- Z values:', Array.from(zValues.entries()));
 
   console.log('Components grouped:');
   Object.entries(groupedComponents).forEach(([groupId, comps]) => {
     console.log(`  ${groupId}: [${comps.map(c => c.name).join(', ')}]`);
   });
 
-  // Step 4: Layout each group separately
+  // Step 3: Layout each group separately
   const allLayoutedComponents: VectorComponent[] = [];
   const layoutedGroupInfo: VectorGroup[] = [];
 
@@ -666,8 +731,8 @@ export const arrangeComponentsDepthBased = async (
       continue;
     }
 
-    // Layout components within this group using global depths and z values
-    const layoutedGroupComponents = await layoutGroupComponents(groupComponents, connections, group, globalDepths, globalZValues);
+    // Layout components within this group using new depth system
+    const layoutedGroupComponents = await layoutGroupComponents(groupComponents, connections, group, localDepths, globalDepths, zValues, groupDepths);
 
     // Calculate group grid size
     const gridSize = calculateGroupGridSize(layoutedGroupComponents, group);
@@ -687,8 +752,8 @@ export const arrangeComponentsDepthBased = async (
     console.log(`Group ${group.name} layout complete: ${layoutedGroupComponents.length} components, size: ${gridSize.rows}x${gridSize.cols}`);
   }
 
-  // Step 5: Align groups vertically and horizontally based on global depths
-  const alignedGroups = alignGroups(layoutedGroupInfo, groupedComponents, connections, globalDepths);
+  // Step 4: Align groups vertically and horizontally based on group depths
+  const alignedGroups = alignGroups(layoutedGroupInfo, groupedComponents, connections, groupDepths);
 
   // Step 6: Adjust component positions based on group positions and recalculate group sizes
   const finalComponents: VectorComponent[] = [];

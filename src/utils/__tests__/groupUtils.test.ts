@@ -72,7 +72,7 @@ describe('Group Utils', () => {
       const nonMatchingTypeComponent: VectorComponent = {
         id: 'debug_component',
         name: 'debug_component',
-        type: 'unknown' as VectorComponentType,
+        type: 'unknown' as 'source',
         subtype: 'custom',
         position: { x: 0, y: 0 },
         inputs: ['default'],
