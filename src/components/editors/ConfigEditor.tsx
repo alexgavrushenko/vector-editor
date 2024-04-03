@@ -4,7 +4,13 @@ import { usePipelineStore } from '../../stores/pipelineStore';
 import { getComponentDefinition } from '../../data/componentDefinitions';
 
 export const ConfigEditor: React.FC = () => {
-  const { selectedComponent, updateComponent, getComponentDepth, getComponentZ } = usePipelineStore();
+  const {
+    selectedComponent,
+    updateComponent,
+    getComponentDepth,
+    getComponentLocalZ,
+    getComponentGridPosition,
+  } = usePipelineStore();
   const [configText, setConfigText] = useState('');
   const [componentName, setComponentName] = useState('');
   const [hasErrors, setHasErrors] = useState(false);
@@ -134,14 +140,33 @@ export const ConfigEditor: React.FC = () => {
       {/* Footer with component info */}
       <div className="p-4 border-t border-gray-200 bg-gray-50">
         <div className="space-y-2 text-xs text-gray-600">
-          <div><strong>ID:</strong> {selectedComponent.id}</div>
-          <div><strong>Type:</strong> {selectedComponent.type}/{selectedComponent.subtype}</div>
-          <div><strong>Position:</strong> Depth {getComponentDepth(selectedComponent.id)}, Z {getComponentZ(selectedComponent.id)}</div>
+          <div>
+            <strong>ID:</strong> {selectedComponent.id}
+          </div>
+          <div>
+            <strong>Type:</strong> {selectedComponent.type}/{selectedComponent.subtype}
+          </div>
+          <div>
+            <strong>Position:</strong> Depth {getComponentDepth(selectedComponent.id)}, Local Z{' '}
+            {getComponentLocalZ(selectedComponent.id)}
+          </div>
+          <div>
+            <strong>Coordinates:</strong> X {selectedComponent.position.x}, Y{' '}
+            {selectedComponent.position.y}
+          </div>
+          <div>
+            <strong>Grid:</strong> Col {getComponentGridPosition(selectedComponent.id).col}, Row{' '}
+            {getComponentGridPosition(selectedComponent.id).row}
+          </div>
           {selectedComponent.inputs.length > 0 && (
-            <div><strong>Inputs:</strong> {selectedComponent.inputs.length}</div>
+            <div>
+              <strong>Inputs:</strong> {selectedComponent.inputs.length}
+            </div>
           )}
           {selectedComponent.outputs && selectedComponent.outputs.length > 0 && (
-            <div><strong>Outputs:</strong> {selectedComponent.outputs.length}</div>
+            <div>
+              <strong>Outputs:</strong> {selectedComponent.outputs.length}
+            </div>
           )}
         </div>
       </div>

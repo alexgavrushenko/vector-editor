@@ -11,7 +11,7 @@ describe('Group Utils', () => {
     match_name: '*debug*',
     description: 'Debug and troubleshooting pipeline components',
     position: { x: 0, y: 0 },
-    size: { width: 400, height: 300 }
+    size: { width: 400, height: 300 },
   };
 
   const mockLogformatterGroup: VectorGroup = {
@@ -22,7 +22,7 @@ describe('Group Utils', () => {
     match_name: '*logformatter*',
     description: 'External logformatter service',
     position: { x: 0, y: 0 },
-    size: { width: 400, height: 300 }
+    size: { width: 400, height: 300 },
   };
 
   const mockGlobalGroup: VectorGroup = {
@@ -33,7 +33,7 @@ describe('Group Utils', () => {
     match_name: '*',
     description: 'Global group for all ungrouped components',
     position: { x: 0, y: 0 },
-    size: { width: 400, height: 300 }
+    size: { width: 400, height: 300 },
   };
 
   describe('componentMatchesGroup', () => {
@@ -46,7 +46,7 @@ describe('Group Utils', () => {
         position: { x: 0, y: 0 },
         inputs: ['default'],
         outputs: ['default'],
-        config: {}
+        config: {},
       };
 
       expect(componentMatchesGroup(debugComponent, mockDebugGroup)).toBe(true);
@@ -62,7 +62,7 @@ describe('Group Utils', () => {
         position: { x: 0, y: 0 },
         inputs: ['default'],
         outputs: ['default'],
-        config: {}
+        config: {},
       };
 
       expect(componentMatchesGroup(debugComponent, mockDebugGroup)).toBe(true);
@@ -77,10 +77,9 @@ describe('Group Utils', () => {
         position: { x: 0, y: 0 },
         inputs: ['default'],
         outputs: ['default'],
-        config: {}
+        config: {},
       };
 
-      // Should not match because type 'unknown' is not in match_type
       expect(componentMatchesGroup(nonMatchingTypeComponent, mockDebugGroup)).toBe(false);
     });
 
@@ -93,7 +92,7 @@ describe('Group Utils', () => {
         position: { x: 0, y: 0 },
         inputs: ['default'],
         outputs: ['default'],
-        config: {}
+        config: {},
       };
 
       expect(componentMatchesGroup(debugComponent, mockDebugGroup)).toBe(true);
@@ -108,7 +107,7 @@ describe('Group Utils', () => {
         position: { x: 0, y: 0 },
         inputs: [],
         outputs: ['default'],
-        config: {}
+        config: {},
       };
 
       expect(componentMatchesGroup(globalComponent, mockGlobalGroup)).toBe(true);
@@ -125,7 +124,7 @@ describe('Group Utils', () => {
         position: { x: 0, y: 0 },
         inputs: [],
         outputs: ['default'],
-        config: {}
+        config: {},
       },
       {
         id: 'logformatter_output',
@@ -135,7 +134,7 @@ describe('Group Utils', () => {
         position: { x: 0, y: 0 },
         inputs: [],
         outputs: ['default'],
-        config: {}
+        config: {},
       },
       {
         id: 'logformatter_output_debug',
@@ -145,7 +144,7 @@ describe('Group Utils', () => {
         position: { x: 0, y: 0 },
         inputs: ['default'],
         outputs: ['default'],
-        config: {}
+        config: {},
       },
       {
         id: 'send_to_logformatter',
@@ -155,7 +154,7 @@ describe('Group Utils', () => {
         position: { x: 0, y: 0 },
         inputs: ['default'],
         outputs: [],
-        config: {}
+        config: {},
       },
       {
         id: 'loki_debug',
@@ -165,31 +164,27 @@ describe('Group Utils', () => {
         position: { x: 0, y: 0 },
         inputs: ['default'],
         outputs: [],
-        config: {}
-      }
+        config: {},
+      },
     ];
 
     it('should group components by best pattern match', () => {
       const groups = [mockDebugGroup, mockLogformatterGroup, mockGlobalGroup];
       const result = groupComponents(mockComponents, groups);
 
-      // Debug components should go to debug group (more specific for _debug suffix)
       const debugNames = result.debug_subsystem.map(c => c.name);
       expect(debugNames).toContain('logformatter_output_debug');
       expect(debugNames).toContain('loki_debug');
 
-      // Logformatter components (without debug) should go to logformatter group
       const logformatterNames = result.logformatter.map(c => c.name);
       expect(logformatterNames).toContain('logformatter_output');
       expect(logformatterNames).toContain('send_to_logformatter');
 
-      // Ungrouped components should go to Global
       const globalNames = result.Global.map(c => c.name);
       expect(globalNames).toContain('fluent_operator_input');
     });
 
     it('should prioritize more specific patterns', () => {
-      // Component that matches both debug and logformatter patterns
       const ambiguousComponent: VectorComponent = {
         id: 'logformatter_debug_output',
         name: 'logformatter_debug_output',
@@ -198,14 +193,13 @@ describe('Group Utils', () => {
         position: { x: 0, y: 0 },
         inputs: ['default'],
         outputs: ['default'],
-        config: {}
+        config: {},
       };
 
       const testComponents = [...mockComponents, ambiguousComponent];
       const groups = [mockDebugGroup, mockLogformatterGroup, mockGlobalGroup];
       const result = groupComponents(testComponents, groups);
 
-      // Should go to debug group since 'debug' appears after 'logformatter' in the name
       const debugNames = result.debug_subsystem.map(c => c.name);
       expect(debugNames).toContain('logformatter_debug_output');
       expect(result.logformatter).not.toContain(
@@ -217,7 +211,6 @@ describe('Group Utils', () => {
       const groups = [mockDebugGroup, mockLogformatterGroup, mockGlobalGroup];
       const result = groupComponents(mockComponents, groups);
 
-      // Global group should exist and contain ungrouped components
       expect(result.Global).toBeDefined();
       expect(result.Global.length).toBeGreaterThan(0);
     });
@@ -229,13 +222,11 @@ describe('Group Utils', () => {
       const allAssignedComponents = [
         ...result.debug_subsystem,
         ...result.logformatter,
-        ...result.Global
+        ...result.Global,
       ];
 
-      // Total assigned should equal original components
       expect(allAssignedComponents.length).toBe(mockComponents.length);
 
-      // No component should appear in multiple groups
       const componentIds = allAssignedComponents.map(c => c.id);
       const uniqueIds = [...new Set(componentIds)];
       expect(uniqueIds.length).toBe(componentIds.length);
@@ -250,13 +241,12 @@ describe('Group Utils', () => {
         match_name: '*nonexistent*',
         description: 'Empty test group',
         position: { x: 0, y: 0 },
-        size: { width: 400, height: 300 }
+        size: { width: 400, height: 300 },
       };
 
       const groups = [mockDebugGroup, emptyGroup, mockGlobalGroup];
       const result = groupComponents(mockComponents, groups);
 
-      // Empty group should exist as empty array
       expect(result.empty_test).toBeDefined();
       expect(result.empty_test).toEqual([]);
     });
@@ -272,7 +262,7 @@ describe('Group Utils', () => {
         position: { x: 100, y: 50 },
         inputs: [],
         outputs: ['default'],
-        config: {}
+        config: {},
       },
       {
         id: 'comp2',
@@ -282,7 +272,7 @@ describe('Group Utils', () => {
         position: { x: 400, y: 200 },
         inputs: ['default'],
         outputs: ['default'],
-        config: {}
+        config: {},
       },
       {
         id: 'comp3',
@@ -292,20 +282,18 @@ describe('Group Utils', () => {
         position: { x: 200, y: 150 },
         inputs: ['default'],
         outputs: [],
-        config: {}
-      }
+        config: {},
+      },
     ];
 
     it('should calculate bounds with proper padding', () => {
       const bounds = calculateGroupBounds(mockComponentsWithPositions);
 
-      // Should encompass all components with padding
       expect(bounds.x).toBeLessThan(100);
       expect(bounds.y).toBeLessThan(50);
       expect(bounds.x + bounds.width).toBeGreaterThan(400 + 200);
       expect(bounds.y + bounds.height).toBeGreaterThan(200 + 80);
 
-      // Should have minimum padding (50px)
       expect(bounds.x).toBe(100 - 50);
       expect(bounds.y).toBe(50 - 50);
     });
@@ -336,9 +324,8 @@ describe('Group Utils', () => {
 
       const bounds = calculateGroupBounds(mockComponentsWithPositions);
 
-      // Width should account for rightmost node's full width
-      const expectedWidth = (400 + nodeWidth) - 100 + 2 * padding;
-      const expectedHeight = (200 + nodeHeight) - 50 + 2 * padding;
+      const expectedWidth = 400 + nodeWidth - 100 + 2 * padding;
+      const expectedHeight = 200 + nodeHeight - 50 + 2 * padding;
 
       expect(bounds.width).toBe(expectedWidth);
       expect(bounds.height).toBe(expectedHeight);

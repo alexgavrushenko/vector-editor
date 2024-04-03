@@ -4,7 +4,7 @@ import ReactFlow, {
   Controls,
   MiniMap,
   ReactFlowProvider,
-  ReactFlowInstance
+  ReactFlowInstance,
 } from 'reactflow';
 import { SourceBlock, TransformBlock, SinkBlock, GroupBlock } from '../blocks';
 import { usePipelineStore } from '../../stores/pipelineStore';
@@ -23,14 +23,8 @@ export const PipelineCanvas: React.FC = () => {
   const reactFlowWrapper = useRef<HTMLDivElement>(null);
   const reactFlowInstance = useRef<ReactFlowInstance | null>(null);
 
-  const {
-    nodes,
-    edges,
-    onNodesChange,
-    onEdgesChange,
-    onConnect,
-    addComponent
-  } = usePipelineStore();
+  const { nodes, edges, onNodesChange, onEdgesChange, onConnect, addComponent } =
+    usePipelineStore();
 
   const onInit = useCallback((instance: ReactFlowInstance) => {
     reactFlowInstance.current = instance;
@@ -41,43 +35,47 @@ export const PipelineCanvas: React.FC = () => {
     event.dataTransfer.dropEffect = 'move';
   }, []);
 
-  const onDrop = useCallback((event: React.DragEvent) => {
-    event.preventDefault();
+  const onDrop = useCallback(
+    (event: React.DragEvent) => {
+      event.preventDefault();
 
-    const reactFlowBounds = reactFlowWrapper.current?.getBoundingClientRect();
-    const data = event.dataTransfer.getData('application/reactflow');
+      const reactFlowBounds = reactFlowWrapper.current?.getBoundingClientRect();
+      const data = event.dataTransfer.getData('application/reactflow');
 
-    if (!data || !reactFlowBounds || !reactFlowInstance.current) {
-      return;
-    }
-
-    try {
-      const { definition, id } = JSON.parse(data) as { definition: ComponentDefinition; id: string };
-
-      const position = reactFlowInstance.current.project({
-        x: event.clientX - reactFlowBounds.left,
-        y: event.clientY - reactFlowBounds.top,
-      });
-
-      const component: VectorComponent = {
-        id,
-        type: definition.type,
-        subtype: definition.subtype,
-        name: `${definition.label} ${Date.now()}`,
-        position,
-        config: { ...definition.defaultConfig },
-        inputs: []
-      };
-
-      if (definition.subtype === 'route') {
-        component.outputs = Object.keys(definition.defaultConfig);
+      if (!data || !reactFlowBounds || !reactFlowInstance.current) {
+        return;
       }
 
-      addComponent(component);
-    } catch (error) {
-      console.error('Error parsing dropped data:', error);
-    }
-  }, [addComponent]);
+      try {
+        const { definition, id } = JSON.parse(data) as {
+          definition: ComponentDefinition;
+          id: string;
+        };
+
+        const position = reactFlowInstance.current.project({
+          x: event.clientX - reactFlowBounds.left,
+          y: event.clientY - reactFlowBounds.top,
+        });
+
+        const component: VectorComponent = {
+          id,
+          type: definition.type,
+          subtype: definition.subtype,
+          name: `${definition.label} ${Date.now()}`,
+          position,
+          config: { ...definition.defaultConfig },
+          inputs: [],
+        };
+
+        if (definition.subtype === 'route') {
+          component.outputs = Object.keys(definition.defaultConfig);
+        }
+
+        addComponent(component);
+      } catch (error) {}
+    },
+    [addComponent]
+  );
 
   return (
     <div className="flex-1 h-full relative" ref={reactFlowWrapper}>
@@ -85,7 +83,7 @@ export const PipelineCanvas: React.FC = () => {
       <div className="absolute top-4 left-4 z-10">
         <AddNodeButton />
       </div>
-      
+
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -100,7 +98,7 @@ export const PipelineCanvas: React.FC = () => {
         fitViewOptions={{
           padding: 50,
           minZoom: 0.1,
-          maxZoom: 2
+          maxZoom: 2,
         }}
         defaultViewport={{ x: 0, y: 0, zoom: 0.8 }}
         attributionPosition="bottom-left"
@@ -109,7 +107,7 @@ export const PipelineCanvas: React.FC = () => {
         <Background color="#e5e7eb" gap={20} />
         <Controls />
         <MiniMap
-          nodeColor={(node) => {
+          nodeColor={node => {
             switch (node.type) {
               case 'source':
                 return '#10b981';

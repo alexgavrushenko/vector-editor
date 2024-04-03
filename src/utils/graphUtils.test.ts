@@ -13,7 +13,7 @@ describe('graphUtils', () => {
           name: 'Transform 1',
           position: { x: 0, y: 0 },
           config: { reroute_dropped: true },
-          inputs: []
+          inputs: [],
         },
         {
           id: 'transform2',
@@ -22,7 +22,7 @@ describe('graphUtils', () => {
           name: 'Transform 2',
           position: { x: 0, y: 0 },
           config: { reroute_dropped: false },
-          inputs: []
+          inputs: [],
         },
         {
           id: 'transform3',
@@ -31,8 +31,8 @@ describe('graphUtils', () => {
           name: 'Transform 3',
           position: { x: 0, y: 0 },
           config: { reroute_dropped: true },
-          inputs: []
-        }
+          inputs: [],
+        },
       ];
 
       const connections: VectorConnection[] = [];
@@ -44,13 +44,13 @@ describe('graphUtils', () => {
         id: 'transform1.dropped-sink1',
         source: 'transform1',
         target: 'sink1',
-        sourceHandle: 'dropped'
+        sourceHandle: 'dropped',
       });
       expect(connections[1]).toEqual({
         id: 'transform3.dropped-sink1',
         source: 'transform3',
         target: 'sink1',
-        sourceHandle: 'dropped'
+        sourceHandle: 'dropped',
       });
     });
 
@@ -63,7 +63,7 @@ describe('graphUtils', () => {
           name: 'Route 1',
           position: { x: 0, y: 0 },
           config: {},
-          inputs: []
+          inputs: [],
         },
         {
           id: 'remap1',
@@ -72,7 +72,7 @@ describe('graphUtils', () => {
           name: 'Remap 1',
           position: { x: 0, y: 0 },
           config: {},
-          inputs: []
+          inputs: [],
         },
         {
           id: 'route2',
@@ -81,8 +81,8 @@ describe('graphUtils', () => {
           name: 'Route 2',
           position: { x: 0, y: 0 },
           config: {},
-          inputs: []
-        }
+          inputs: [],
+        },
       ];
 
       const connections: VectorConnection[] = [];
@@ -94,13 +94,13 @@ describe('graphUtils', () => {
         id: 'route1._unmatched-sink1',
         source: 'route1',
         target: 'sink1',
-        sourceHandle: '_unmatched'
+        sourceHandle: '_unmatched',
       });
       expect(connections[1]).toEqual({
         id: 'route2._unmatched-sink1',
         source: 'route2',
         target: 'sink1',
-        sourceHandle: '_unmatched'
+        sourceHandle: '_unmatched',
       });
     });
 
@@ -115,7 +115,7 @@ describe('graphUtils', () => {
         id: 'route_pipeline.bypass-sink1',
         source: 'route_pipeline',
         target: 'sink1',
-        sourceHandle: 'bypass'
+        sourceHandle: 'bypass',
       });
     });
 
@@ -130,7 +130,7 @@ describe('graphUtils', () => {
         id: 'source1-transform1',
         source: 'source1',
         target: 'transform1',
-        sourceHandle: undefined
+        sourceHandle: undefined,
       });
     });
   });
@@ -139,37 +139,37 @@ describe('graphUtils', () => {
     test('should convert complete TOML config with wildcards', () => {
       const tomlConfig = {
         sources: {
-          'fluent_input': {
+          fluent_input: {
             type: 'http_server',
-            address: '0.0.0.0:22224'
-          }
+            address: '0.0.0.0:22224',
+          },
         },
         transforms: {
-          'fluent_remap': {
+          fluent_remap: {
             type: 'remap',
             inputs: ['fluent_input'],
             reroute_dropped: true,
-            source: '.foo = "bar"'
+            source: '.foo = "bar"',
           },
-          'route_pipeline': {
+          route_pipeline: {
             type: 'route',
             inputs: ['fluent_remap'],
             route: {
               bypass: '.type == "bypass"',
-              process: '.type == "process"'
-            }
-          }
+              process: '.type == "process"',
+            },
+          },
         },
         sinks: {
-          'debug_sink': {
+          debug_sink: {
             type: 'console',
-            inputs: ['*.dropped', '*._unmatched']
+            inputs: ['*.dropped', '*._unmatched'],
           },
-          'output_sink': {
+          output_sink: {
             type: 'loki',
-            inputs: ['route_pipeline.bypass']
-          }
-        }
+            inputs: ['route_pipeline.bypass'],
+          },
+        },
       };
 
       const { components, connections } = convertTomlToGraph(tomlConfig);
@@ -180,7 +180,7 @@ describe('graphUtils', () => {
       expect(source).toMatchObject({
         id: 'fluent_input',
         type: 'source',
-        subtype: 'http_server'
+        subtype: 'http_server',
       });
 
       const transform = components.find(c => c.id === 'fluent_remap');
@@ -205,7 +205,7 @@ describe('graphUtils', () => {
         id: 'fluent_remap.dropped-debug_sink',
         source: 'fluent_remap',
         target: 'debug_sink',
-        sourceHandle: 'dropped'
+        sourceHandle: 'dropped',
       });
 
       const unmatchedConnection = unmatchedConnections[0];
@@ -213,7 +213,7 @@ describe('graphUtils', () => {
         id: 'route_pipeline._unmatched-debug_sink',
         source: 'route_pipeline',
         target: 'debug_sink',
-        sourceHandle: '_unmatched'
+        sourceHandle: '_unmatched',
       });
     });
 
@@ -227,14 +227,14 @@ describe('graphUtils', () => {
     test('should handle TOML config without wildcards', () => {
       const tomlConfig = {
         sources: {
-          'source1': { type: 'file', path: '/tmp/log' }
+          source1: { type: 'file', path: '/tmp/log' },
         },
         transforms: {
-          'transform1': { type: 'remap', inputs: ['source1'], source: '.parsed = true' }
+          transform1: { type: 'remap', inputs: ['source1'], source: '.parsed = true' },
         },
         sinks: {
-          'sink1': { type: 'console', inputs: ['transform1'] }
-        }
+          sink1: { type: 'console', inputs: ['transform1'] },
+        },
       };
 
       const { components, connections } = convertTomlToGraph(tomlConfig);

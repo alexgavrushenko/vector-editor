@@ -36,24 +36,24 @@ export const GroupBlock: React.FC<GroupBlockProps> = ({ data, selected }) => {
   return (
     <div
       className={`
-        border-2 border-dashed rounded-lg relative
-        ${getGroupColor(group.type)}
-        ${selected ? 'border-blue-500 bg-blue-100' : ''}
+        border border-dashed rounded-lg relative
+        ${selected ? 'border-blue-500 bg-blue-100' : getGroupColor(group.type)}
         transition-all duration-200
       `}
       style={{
         width: group.size?.width || 400,
         height: group.size?.height || 300,
         minWidth: 400,
-        minHeight: 300
       }}
     >
       {/* Group Header */}
-      <div className={`
+      <div
+        className={`
         absolute -top-6 left-2 px-3 py-1 rounded-t-lg text-sm font-medium
         ${group.type === 'subsystem' ? 'bg-blue-200 text-blue-800' : 'bg-green-200 text-green-800'}
         border border-b-0 ${getGroupColor(group.type).split(' ')[0]}
-      `}>
+      `}
+      >
         <span className="mr-2">{getGroupIcon(group.type)}</span>
         {group.name}
       </div>

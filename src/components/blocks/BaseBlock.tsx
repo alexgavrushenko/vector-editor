@@ -52,7 +52,6 @@ export const BaseBlock: React.FC<BaseBlockProps> = ({ data, selected }) => {
       {component.type !== 'source' && (
         <>
           {component.inputs && component.inputs.length > 1 ? (
-            // Multiple input ports
             component.inputs.map((input, index) => (
               <Handle
                 key={`input-${index}`}
@@ -62,13 +61,12 @@ export const BaseBlock: React.FC<BaseBlockProps> = ({ data, selected }) => {
                 className="w-2 h-2 bg-gray-400 border-white border"
                 style={{
                   top: 15 + index * 15,
-                  left: -4
+                  left: -4,
                 }}
                 title={`Input: ${input}`}
               />
             ))
           ) : (
-            // Single input port
             <Handle
               type="target"
               position={Position.Left}
@@ -86,9 +84,7 @@ export const BaseBlock: React.FC<BaseBlockProps> = ({ data, selected }) => {
         <div className="text-sm font-medium text-center leading-tight break-words">
           {component.name}
         </div>
-        <div className="text-xs opacity-80 text-center mt-1">
-          {component.subtype}
-        </div>
+        <div className="text-xs opacity-80 text-center mt-1">{component.subtype}</div>
       </div>
 
       {/* Route outputs - special handling for route transforms */}
@@ -104,7 +100,7 @@ export const BaseBlock: React.FC<BaseBlockProps> = ({ data, selected }) => {
               className="w-2 h-2 bg-violet-400 border-white border"
               style={{
                 top: 20 + index * 15,
-                right: -4
+                right: -4,
               }}
             />
           ))}
@@ -116,7 +112,7 @@ export const BaseBlock: React.FC<BaseBlockProps> = ({ data, selected }) => {
             className="w-2 h-2 bg-orange-400 border-white border"
             style={{
               bottom: 5,
-              right: -4
+              right: -4,
             }}
           />
         </>
@@ -140,7 +136,7 @@ export const BaseBlock: React.FC<BaseBlockProps> = ({ data, selected }) => {
           className="w-2 h-2 bg-red-400 border-white border"
           style={{
             bottom: 5,
-            right: -4
+            right: -4,
           }}
         />
       )}

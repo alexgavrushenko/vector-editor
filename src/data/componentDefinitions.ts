@@ -11,8 +11,8 @@ export const sourceDefinitions: ComponentDefinition[] = [
     color: '#10b981',
     defaultConfig: {
       address: '0.0.0.0:8080',
-      decoding: { codec: 'json' }
-    }
+      decoding: { codec: 'json' },
+    },
   },
   {
     type: 'source',
@@ -22,8 +22,8 @@ export const sourceDefinitions: ComponentDefinition[] = [
     color: '#10b981',
     defaultConfig: {
       address: '0.0.0.0:9000',
-      mode: 'tcp'
-    }
+      mode: 'tcp',
+    },
   },
   {
     type: 'source',
@@ -32,8 +32,8 @@ export const sourceDefinitions: ComponentDefinition[] = [
     description: 'Reads data from files',
     color: '#10b981',
     defaultConfig: {
-      include: ['/var/log/*.log']
-    }
+      include: ['/var/log/*.log'],
+    },
   },
   {
     type: 'source',
@@ -42,9 +42,9 @@ export const sourceDefinitions: ComponentDefinition[] = [
     description: 'Vector internal metrics source',
     color: '#10b981',
     defaultConfig: {
-      scrape_interval_secs: 1
-    }
-  }
+      scrape_interval_secs: 1,
+    },
+  },
 ];
 
 export const transformDefinitions: ComponentDefinition[] = [
@@ -56,8 +56,8 @@ export const transformDefinitions: ComponentDefinition[] = [
     color: '#3b82f6',
     defaultConfig: {
       source: '# VRL script\n.message = upcase!(.message)',
-      drop_on_error: false
-    }
+      drop_on_error: false,
+    },
   },
   {
     type: 'transform',
@@ -66,8 +66,8 @@ export const transformDefinitions: ComponentDefinition[] = [
     description: 'Filter events based on conditions',
     color: '#3b82f6',
     defaultConfig: {
-      condition: '.level == "error"'
-    }
+      condition: '.level == "error"',
+    },
   },
   {
     type: 'transform',
@@ -78,8 +78,8 @@ export const transformDefinitions: ComponentDefinition[] = [
     defaultConfig: {
       error: '.level == "error"',
       warn: '.level == "warn"',
-      info: '.level == "info"'
-    }
+      info: '.level == "info"',
+    },
   },
   {
     type: 'transform',
@@ -88,8 +88,8 @@ export const transformDefinitions: ComponentDefinition[] = [
     description: 'Sample a percentage of events',
     color: '#3b82f6',
     defaultConfig: {
-      rate: 0.1
-    }
+      rate: 0.1,
+    },
   },
   {
     type: 'transform',
@@ -98,9 +98,9 @@ export const transformDefinitions: ComponentDefinition[] = [
     description: 'Parse JSON from a field',
     color: '#3b82f6',
     defaultConfig: {
-      field: 'message'
-    }
-  }
+      field: 'message',
+    },
+  },
 ];
 
 export const sinkDefinitions: ComponentDefinition[] = [
@@ -111,10 +111,10 @@ export const sinkDefinitions: ComponentDefinition[] = [
     description: 'Send logs to Grafana Loki',
     color: '#ef4444',
     defaultConfig: {
-      endpoint: 'http://localhost:3100',
+      endpoint: 'http://localhost:3100/loki/api/v1/push',
       encoding: { codec: 'json' },
-      labels: { service: '{{ service }}' }
-    }
+      labels: { service: '{{ service }}' },
+    },
   },
   {
     type: 'sink',
@@ -123,8 +123,8 @@ export const sinkDefinitions: ComponentDefinition[] = [
     description: 'Export metrics to Prometheus',
     color: '#ef4444',
     defaultConfig: {
-      address: '0.0.0.0:9090'
-    }
+      address: '0.0.0.0:9090',
+    },
   },
   {
     type: 'sink',
@@ -135,8 +135,8 @@ export const sinkDefinitions: ComponentDefinition[] = [
     defaultConfig: {
       address: 'localhost:9001',
       mode: 'tcp',
-      encoding: { codec: 'json' }
-    }
+      encoding: { codec: 'json' },
+    },
   },
   {
     type: 'sink',
@@ -146,8 +146,8 @@ export const sinkDefinitions: ComponentDefinition[] = [
     color: '#ef4444',
     defaultConfig: {
       path: '/tmp/vector-output.log',
-      encoding: { codec: 'json' }
-    }
+      encoding: { codec: 'json' },
+    },
   },
   {
     type: 'sink',
@@ -157,17 +157,20 @@ export const sinkDefinitions: ComponentDefinition[] = [
     color: '#ef4444',
     defaultConfig: {
       endpoints: ['http://localhost:9200'],
-      index: 'vector-logs'
-    }
-  }
+      index: 'vector-logs',
+    },
+  },
 ];
 
 export const allComponentDefinitions = [
   ...sourceDefinitions,
   ...transformDefinitions,
-  ...sinkDefinitions
+  ...sinkDefinitions,
 ];
 
-export const getComponentDefinition = (type: string, subtype: string): ComponentDefinition | undefined => {
+export const getComponentDefinition = (
+  type: string,
+  subtype: string
+): ComponentDefinition | undefined => {
   return allComponentDefinitions.find(def => def.type === type && def.subtype === subtype);
 };

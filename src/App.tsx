@@ -10,7 +10,8 @@ import { arrangeComponentsDepthBased } from './utils/depthBasedLayout';
 import type { VectorComponent, VectorGroup } from './types/vector';
 
 function App() {
-  const { loadPipeline, exportPipeline, clearPipeline, components, connections, groups } = usePipelineStore();
+  const { loadPipeline, exportPipeline, clearPipeline, components, connections, groups } =
+    usePipelineStore();
   const [importError, setImportError] = useState<string | null>(null);
   const [selectedLayout, setSelectedLayout] = useState<string>('depth-based');
 
@@ -19,7 +20,7 @@ function App() {
     if (!file) return;
 
     const reader = new FileReader();
-    reader.onload = async (e) => {
+    reader.onload = async e => {
       try {
         const content = e.target?.result as string;
         const pipeline = await parseVectorToml(content);
@@ -31,7 +32,6 @@ function App() {
     };
     reader.readAsText(file);
 
-    // Reset the input so the same file can be selected again
     event.target.value = '';
   };
 
@@ -50,14 +50,12 @@ function App() {
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
     } catch (error) {
-      console.error('Export error:', error);
       alert(`Export failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
     }
   };
 
   const handleLoadDemo = async () => {
     try {
-      // Load the demo vector.toml from the parent directory
       const response = await fetch('/vector.toml');
       if (!response.ok) {
         throw new Error('Failed to load demo configuration');
@@ -73,15 +71,11 @@ function App() {
 
   const handleAutoLayout = async () => {
     try {
-      console.log('=== AUTO LAYOUT TRIGGERED ===');
-      console.log('Algorithm:', selectedLayout, 'Components:', components.length, 'Groups:', groups.length);
-
       let arrangedComponents: VectorComponent[];
       let arrangedGroups: VectorGroup[] | null = null;
 
       switch (selectedLayout) {
         case 'depth-based': {
-          console.log('Using depth-based layout with groups...');
           const result = await arrangeComponentsDepthBased(components, connections, groups);
           arrangedComponents = result.components;
           arrangedGroups = result.groups;
@@ -89,7 +83,6 @@ function App() {
         }
 
         case 'simple-groups': {
-          console.log('Using simple group layout...');
           const simpleResult = await arrangeComponentsSimpleGroups(components, connections, groups);
           arrangedComponents = simpleResult.components;
           arrangedGroups = simpleResult.groups;
@@ -97,39 +90,54 @@ function App() {
         }
 
         case 'elk-layered': {
-          console.log('Using ELK layered layout with groups...');
-          const layeredResult = await arrangeComponentsWithGroupsAndAlgorithm(components, connections, groups, 'layered');
+          const layeredResult = await arrangeComponentsWithGroupsAndAlgorithm(
+            components,
+            connections,
+            groups,
+            'layered'
+          );
           arrangedComponents = layeredResult.components;
           arrangedGroups = layeredResult.groups;
           break;
         }
 
         case 'elk-force': {
-          console.log('Using ELK force layout with groups...');
-          const forceResult = await arrangeComponentsWithGroupsAndAlgorithm(components, connections, groups, 'force');
+          const forceResult = await arrangeComponentsWithGroupsAndAlgorithm(
+            components,
+            connections,
+            groups,
+            'force'
+          );
           arrangedComponents = forceResult.components;
           arrangedGroups = forceResult.groups;
           break;
         }
 
         case 'elk-stress': {
-          console.log('Using ELK stress layout with groups...');
-          const stressResult = await arrangeComponentsWithGroupsAndAlgorithm(components, connections, groups, 'stress');
+          const stressResult = await arrangeComponentsWithGroupsAndAlgorithm(
+            components,
+            connections,
+            groups,
+            'stress'
+          );
           arrangedComponents = stressResult.components;
           arrangedGroups = stressResult.groups;
           break;
         }
 
         case 'elk-mrtree': {
-          console.log('Using ELK Mr. Tree layout with groups...');
-          const mrtreeResult = await arrangeComponentsWithGroupsAndAlgorithm(components, connections, groups, 'mrtree');
+          const mrtreeResult = await arrangeComponentsWithGroupsAndAlgorithm(
+            components,
+            connections,
+            groups,
+            'mrtree'
+          );
           arrangedComponents = mrtreeResult.components;
           arrangedGroups = mrtreeResult.groups;
           break;
         }
 
         default: {
-          console.log('Using default ELK layered layout...');
           arrangedComponents = await arrangeComponents(components, connections);
           break;
         }
@@ -139,16 +147,13 @@ function App() {
       loadPipeline({
         ...pipeline,
         components: arrangedComponents,
-        groups: arrangedGroups || groups
+        groups: arrangedGroups || groups,
       });
-    } catch (error) {
-      console.error('Auto layout failed:', error);
-    }
+    } catch (error) {}
   };
 
   const handleExportElkJson = () => {
     try {
-      // Create ELK graph structure for current pipeline
       const elkGraph = {
         id: 'root',
         layoutOptions: {
@@ -157,7 +162,7 @@ function App() {
           'elk.spacing.nodeNode': '150',
           'elk.layered.spacing.nodeNodeBetweenLayers': '175',
           'elk.spacing.edgeNode': '50',
-          'elk.spacing.edgeEdge': '30'
+          'elk.spacing.edgeEdge': '30',
         },
         children: components.map(component => ({
           id: component.id,
@@ -166,18 +171,17 @@ function App() {
           subtype: component.subtype,
           width: 200,
           height: 80,
-          position: component.position
+          position: component.position,
         })),
         edges: connections.map(conn => ({
           id: conn.id,
           sources: [conn.source],
           targets: [conn.target],
           sourceHandle: conn.sourceHandle,
-          targetHandle: conn.targetHandle
-        }))
+          targetHandle: conn.targetHandle,
+        })),
       };
 
-      // Add group information
       const elkWithGroups = {
         ...elkGraph,
         groups: groups.map(group => ({
@@ -186,14 +190,14 @@ function App() {
           type: group.type,
           match_name: group.match_name,
           position: group.position,
-          size: group.size
+          size: group.size,
         })),
         metadata: {
           totalComponents: components.length,
           totalConnections: connections.length,
           totalGroups: groups.length,
-          timestamp: new Date().toISOString()
-        }
+          timestamp: new Date().toISOString(),
+        },
       };
 
       const jsonContent = JSON.stringify(elkWithGroups, null, 2);
@@ -207,10 +211,7 @@ function App() {
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-
-      console.log('ELK Graph JSON exported:', elkWithGroups);
     } catch (error) {
-      console.error('ELK export error:', error);
       alert(`ELK export failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
     }
   };

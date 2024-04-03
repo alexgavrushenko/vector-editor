@@ -31,7 +31,6 @@ description = "External logformatter service with input sink and output source"
   to = "logformatter_output"
   type = "external pipeline"
 
-
 # Sources
 # HTTP input from fluent-operator
 [sources.fluent_operator_input]

@@ -1,4 +1,3 @@
-// Vector component types and interfaces - Cache breaker: 20250801-001
 export type VectorComponentType = 'source' | 'transform' | 'sink';
 
 export interface VectorComponentConfig {
@@ -65,7 +64,6 @@ export interface VectorPipeline {
   global: GlobalConfig;
 }
 
-// Component type definitions for each Vector component
 export interface SourceTypes {
   http_server: {
     address: string;
@@ -159,5 +157,3 @@ export interface ComponentDefinition {
   defaultConfig: VectorComponentConfig;
   configSchema?: Record<string, unknown>;
 }
-
-
