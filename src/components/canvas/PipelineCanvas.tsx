@@ -1,16 +1,16 @@
-import React, { useCallback, useRef } from 'react';
+import React, { useCallback, useRef } from "react";
 import ReactFlow, {
   Background,
   Controls,
   MiniMap,
   ReactFlowProvider,
   ReactFlowInstance,
-} from 'reactflow';
-import { SourceBlock, TransformBlock, SinkBlock, GroupBlock } from '../blocks';
-import { usePipelineStore } from '../../stores/pipelineStore';
-import { VectorComponent } from '../../types';
-import { ComponentDefinition } from '../../data/componentDefinitions';
-import { AddNodeButton } from './AddNodeButton';
+} from "reactflow";
+import { SourceBlock, TransformBlock, SinkBlock, GroupBlock } from "../blocks";
+import { usePipelineStore } from "../../stores/pipelineStore";
+import { VectorComponent } from "../../types";
+import { ComponentDefinition } from "../../data/componentDefinitions";
+import { AddNodeButton } from "./AddNodeButton";
 
 const nodeTypes = {
   source: SourceBlock,
@@ -23,8 +23,14 @@ export const PipelineCanvas: React.FC = () => {
   const reactFlowWrapper = useRef<HTMLDivElement>(null);
   const reactFlowInstance = useRef<ReactFlowInstance | null>(null);
 
-  const { nodes, edges, onNodesChange, onEdgesChange, onConnect, addComponent } =
-    usePipelineStore();
+  const {
+    nodes,
+    edges,
+    onNodesChange,
+    onEdgesChange,
+    onConnect,
+    addComponent,
+  } = usePipelineStore();
 
   const onInit = useCallback((instance: ReactFlowInstance) => {
     reactFlowInstance.current = instance;
@@ -32,7 +38,7 @@ export const PipelineCanvas: React.FC = () => {
 
   const onDragOver = useCallback((event: React.DragEvent) => {
     event.preventDefault();
-    event.dataTransfer.dropEffect = 'move';
+    event.dataTransfer.dropEffect = "move";
   }, []);
 
   const onDrop = useCallback(
@@ -40,7 +46,7 @@ export const PipelineCanvas: React.FC = () => {
       event.preventDefault();
 
       const reactFlowBounds = reactFlowWrapper.current?.getBoundingClientRect();
-      const data = event.dataTransfer.getData('application/reactflow');
+      const data = event.dataTransfer.getData("application/reactflow");
 
       if (!data || !reactFlowBounds || !reactFlowInstance.current) {
         return;
@@ -67,7 +73,7 @@ export const PipelineCanvas: React.FC = () => {
           inputs: [],
         };
 
-        if (definition.subtype === 'route') {
+        if (definition.subtype === "route") {
           component.outputs = Object.keys(definition.defaultConfig);
         }
 
@@ -102,24 +108,38 @@ export const PipelineCanvas: React.FC = () => {
         }}
         defaultViewport={{ x: 0, y: 0, zoom: 0.8 }}
         attributionPosition="bottom-left"
-        className="bg-gray-50"
+        className="bg-transparent"
+        style={{
+          background:
+            "radial-gradient(circle at 50% 50%, rgba(255,255,255,0.1) 0%, transparent 70%)",
+        }}
       >
-        <Background color="#e5e7eb" gap={20} />
-        <Controls />
+        <Background color="rgba(255,255,255,0.1)" gap={30} size={2} />
+        <Controls
+          className="bg-white/10 backdrop-blur-sm border border-white/20 rounded-lg shadow-glassmorphism"
+          style={{
+            background: "rgba(255,255,255,0.1)",
+            backdropFilter: "blur(10px)",
+          }}
+        />
         <MiniMap
-          nodeColor={node => {
+          nodeColor={(node) => {
             switch (node.type) {
-              case 'source':
-                return '#10b981';
-              case 'transform':
-                return node.data?.subtype === 'route' ? '#8b5cf6' : '#3b82f6';
-              case 'sink':
-                return '#ef4444';
+              case "source":
+                return "#10b981";
+              case "transform":
+                return node.data?.subtype === "route" ? "#8b5cf6" : "#3b82f6";
+              case "sink":
+                return "#ef4444";
               default:
-                return '#6b7280';
+                return "#6b7280";
             }
           }}
-          className="bg-white border border-gray-200 rounded-lg"
+          className="glassmorphism border border-white/20 rounded-xl shadow-glassmorphism animate-fade-in"
+          style={{
+            background: "rgba(255,255,255,0.1)",
+            backdropFilter: "blur(10px)",
+          }}
         />
       </ReactFlow>
     </div>

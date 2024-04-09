@@ -1,7 +1,7 @@
-import React from 'react';
-import { Handle, Position, NodeProps } from 'reactflow';
-import type { VectorComponent } from '../../types/vector';
-import { usePipelineStore } from '../../stores/pipelineStore';
+import React from "react";
+import { Handle, Position, NodeProps } from "reactflow";
+import type { VectorComponent } from "../../types/vector";
+import { usePipelineStore } from "../../stores/pipelineStore";
 
 interface BaseBlockProps extends NodeProps {
   data: {
@@ -23,33 +23,61 @@ export const BaseBlock: React.FC<BaseBlockProps> = ({ data, selected }) => {
 
   const getTypeColor = (type: string) => {
     switch (type) {
-      case 'source':
-        return { className: 'bg-emerald-500', fallback: '#10b981' };
-      case 'transform':
-        return component.subtype === 'route'
-          ? { className: 'bg-violet-500', fallback: '#8b5cf6' }
-          : { className: 'bg-blue-500', fallback: '#3b82f6' };
-      case 'sink':
-        return { className: 'bg-red-500', fallback: '#ef4444' };
+      case "source":
+        return {
+          className: "bg-gradient-to-r from-emerald-500 to-cyan-500",
+          fallback: "linear-gradient(45deg, #10b981, #06b6d4)",
+          shadow: "shadow-glow-green",
+        };
+      case "transform":
+        return component.subtype === "route"
+          ? {
+              className: "bg-gradient-to-r from-violet-500 to-pink-500",
+              fallback: "linear-gradient(45deg, #8b5cf6, #ec4899)",
+              shadow: "shadow-glow-violet",
+            }
+          : {
+              className: "bg-gradient-to-r from-blue-500 to-purple-500",
+              fallback: "linear-gradient(45deg, #3b82f6, #8b5cf6)",
+              shadow: "shadow-glow",
+            };
+      case "sink":
+        return {
+          className: "bg-gradient-to-r from-red-500 to-orange-500",
+          fallback: "linear-gradient(45deg, #ef4444, #f97316)",
+          shadow: "shadow-glow-red",
+        };
       default:
-        return { className: 'bg-gray-500', fallback: '#6b7280' };
+        return {
+          className: "bg-gradient-to-r from-gray-500 to-gray-600",
+          fallback: "linear-gradient(45deg, #6b7280, #4b5563)",
+          shadow: "shadow-md",
+        };
     }
   };
 
-  const isRouteTransform = component.type === 'transform' && component.subtype === 'route';
+  const isRouteTransform =
+    component.type === "transform" && component.subtype === "route";
   const outputKeys = isRouteTransform ? Object.keys(component.config) : [];
+  const typeColors = getTypeColor(component.type);
 
   return (
     <div
       className={`
-        w-[200px] h-[80px] bg-white border-2 rounded-lg shadow-md cursor-pointer
-        ${selected ? 'border-blue-400 shadow-blue-200' : 'border-gray-200'}
-        hover:shadow-lg transition-all duration-200 flex flex-col
+        w-[200px] h-[80px] backdrop-blur-sm border-2 rounded-xl cursor-pointer
+        ${selected ? "border-white/60 scale-105 shadow-2xl" : "border-white/30"}
+        ${typeColors.shadow} hover:shadow-2xl hover:scale-105 
+        transition-all duration-300 flex flex-col animate-fade-in
+        relative overflow-hidden group
       `}
+      style={{
+        background: "rgba(255, 255, 255, 0.1)",
+        backdropFilter: "blur(10px)",
+      }}
       onClick={handleClick}
     >
       {/* Input handles - multiple ports for components with multiple inputs */}
-      {component.type !== 'source' && (
+      {component.type !== "source" && (
         <>
           {component.inputs && component.inputs.length > 1 ? (
             component.inputs.map((input, index) => (
@@ -76,15 +104,38 @@ export const BaseBlock: React.FC<BaseBlockProps> = ({ data, selected }) => {
         </>
       )}
 
-      {/* Main content - single colored bar with name and type */}
+      {/* Shimmer overlay for hover effect */}
+      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent transform -translate-x-full group-hover:translate-x-full transition-transform duration-1000 ease-out"></div>
+
+      {/* Main content - gradient colored bar with name and type */}
       <div
-        className={`${getTypeColor(component.type).className} text-white px-3 py-2 flex-1 flex flex-col justify-center rounded-t-md`}
-        style={{ backgroundColor: getTypeColor(component.type).fallback }}
+        className="text-white px-3 py-2 flex-1 flex flex-col justify-center rounded-t-lg relative z-10 font-bold"
+        style={{
+          background: typeColors.fallback,
+          backgroundSize: "400% 400%",
+          animation: selected ? "gradient-shift 3s ease infinite" : "none",
+          border: "none",
+        }}
       >
-        <div className="text-sm font-medium text-center leading-tight break-words">
-          {component.name}
+        <div
+          className="text-sm font-bold text-center leading-tight break-words"
+          style={{
+            textShadow:
+              "0 2px 4px rgba(0, 0, 0, 0.8), 0 0 8px rgba(0, 0, 0, 0.4)",
+            color: "white",
+          }}
+        >
+          {component.name || "Unnamed Component"}
         </div>
-        <div className="text-xs opacity-80 text-center mt-1">{component.subtype}</div>
+        <div
+          className="text-xs text-center mt-1 font-medium"
+          style={{
+            textShadow: "0 1px 3px rgba(0, 0, 0, 0.8)",
+            color: "rgba(255, 255, 255, 0.9)",
+          }}
+        >
+          {component.subtype}
+        </div>
       </div>
 
       {/* Route outputs - special handling for route transforms */}
@@ -119,7 +170,7 @@ export const BaseBlock: React.FC<BaseBlockProps> = ({ data, selected }) => {
       )}
 
       {/* Output handle for non-route components */}
-      {component.type !== 'sink' && !isRouteTransform && (
+      {component.type !== "sink" && !isRouteTransform && (
         <Handle
           type="source"
           position={Position.Right}
@@ -128,7 +179,7 @@ export const BaseBlock: React.FC<BaseBlockProps> = ({ data, selected }) => {
       )}
 
       {/* Special handles for transforms with reroute_dropped */}
-      {component.type === 'transform' && component.config.reroute_dropped && (
+      {component.type === "transform" && component.config.reroute_dropped && (
         <Handle
           type="source"
           position={Position.Right}
