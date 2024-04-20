@@ -51,7 +51,7 @@ export const ConfigEditor: React.FC = () => {
 
   if (!selectedComponent) {
     return (
-      <div className="w-96 glassmorphism border-l border-white/20 flex items-center justify-center animate-fade-in">
+      <div className="h-full glassmorphism border-l border-white/20 flex items-center justify-center animate-fade-in">
         <div className="text-center text-white/80">
           <div className="text-6xl mb-4 animate-pulse-slow">⚙️</div>
           <h3 className="text-lg font-medium mb-2 text-white">
@@ -71,7 +71,7 @@ export const ConfigEditor: React.FC = () => {
   );
 
   return (
-    <div className="w-96 glassmorphism border-l border-white/20 flex flex-col h-full animate-fade-in">
+    <div className="h-full glassmorphism border-l border-white/20 flex flex-col animate-fade-in">
       {/* Header */}
       <div className="p-4 border-b border-white/20">
         <div className="flex items-center mb-3">

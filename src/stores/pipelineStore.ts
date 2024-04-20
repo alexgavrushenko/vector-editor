@@ -1,11 +1,11 @@
-import { create } from 'zustand';
+import { create } from "zustand";
 import type {
   VectorComponent,
   VectorConnection,
   VectorPipeline,
   GlobalConfig,
   VectorGroup,
-} from '../types/vector';
+} from "../types/vector";
 import {
   Node,
   Edge,
@@ -16,14 +16,14 @@ import {
   NodeChange,
   EdgeChange,
   MarkerType,
-} from 'reactflow';
-import { groupComponents } from '../utils/groupUtils';
+} from "reactflow";
+import { groupComponents } from "../utils/groupUtils";
 
 import {
   calculateGlobalDepths,
   calculateGroupDepths,
   calculateLocalDepths,
-} from '../utils/depthBasedLayout';
+} from "../utils/depthBasedLayout";
 
 const calculateGlobalDepthsSimple = (
   components: VectorComponent[],
@@ -32,8 +32,13 @@ const calculateGlobalDepthsSimple = (
 ): Map<string, number> => {
   const depths = new Map<string, number>();
   const visited = new Set<string>();
-  const sources = components.filter(comp => !connections.some(conn => conn.target === comp.id));
-  const queue: { id: string; depth: number }[] = sources.map(s => ({ id: s.id, depth: 0 }));
+  const sources = components.filter(
+    (comp) => !connections.some((conn) => conn.target === comp.id)
+  );
+  const queue: { id: string; depth: number }[] = sources.map((s) => ({
+    id: s.id,
+    depth: 0,
+  }));
 
   while (queue.length > 0) {
     const { id, depth } = queue.shift()!;
@@ -44,7 +49,7 @@ const calculateGlobalDepthsSimple = (
     visited.add(id);
     depths.set(id, newDepth);
 
-    const outputConnections = connections.filter(conn => conn.source === id);
+    const outputConnections = connections.filter((conn) => conn.source === id);
     for (const conn of outputConnections) {
       const targetNewDepth = newDepth + 1;
       if (targetNewDepth > (depths.get(conn.target) || 0)) {
@@ -53,7 +58,7 @@ const calculateGlobalDepthsSimple = (
     }
   }
 
-  components.forEach(comp => {
+  components.forEach((comp) => {
     if (!depths.has(comp.id)) depths.set(comp.id, 0);
   });
 
@@ -73,15 +78,19 @@ const calculateGroupDepthsSimple = (
     const groupComps = groupedComponents[group.id] || [];
     if (groupComps.length === 0) continue;
 
-    const groupComponentIds = new Set(groupComps.map(c => c.id));
+    const groupComponentIds = new Set(groupComps.map((c) => c.id));
     const externalInputs = connections.filter(
-      conn => !groupComponentIds.has(conn.source) && groupComponentIds.has(conn.target)
+      (conn) =>
+        !groupComponentIds.has(conn.source) &&
+        groupComponentIds.has(conn.target)
     );
 
     if (externalInputs.length === 0) {
       groupDepths.set(group.id, 0);
     } else {
-      const externalSourceDepths = externalInputs.map(conn => globalDepths.get(conn.source) || 0);
+      const externalSourceDepths = externalInputs.map(
+        (conn) => globalDepths.get(conn.source) || 0
+      );
       const minExternalDepth = Math.min(...externalSourceDepths);
       groupDepths.set(group.id, minExternalDepth + 1);
     }
@@ -102,17 +111,21 @@ const calculateLocalDepthsSimple = (
     const groupComps = groupedComponents[group.id] || [];
     if (groupComps.length === 0) continue;
 
-    const groupComponentIds = new Set(groupComps.map(c => c.id));
+    const groupComponentIds = new Set(groupComps.map((c) => c.id));
     const internalConnections = connections.filter(
-      conn => groupComponentIds.has(conn.source) && groupComponentIds.has(conn.target)
+      (conn) =>
+        groupComponentIds.has(conn.source) && groupComponentIds.has(conn.target)
     );
 
     const groupSources = groupComps.filter(
-      comp => !internalConnections.some(conn => conn.target === comp.id)
+      (comp) => !internalConnections.some((conn) => conn.target === comp.id)
     );
 
     const visited = new Set<string>();
-    const queue: { id: string; depth: number }[] = groupSources.map(s => ({ id: s.id, depth: 0 }));
+    const queue: { id: string; depth: number }[] = groupSources.map((s) => ({
+      id: s.id,
+      depth: 0,
+    }));
 
     while (queue.length > 0) {
       const { id, depth } = queue.shift()!;
@@ -123,7 +136,9 @@ const calculateLocalDepthsSimple = (
       visited.add(id);
       localDepths.set(id, newDepth);
 
-      const internalOutputs = internalConnections.filter(conn => conn.source === id);
+      const internalOutputs = internalConnections.filter(
+        (conn) => conn.source === id
+      );
       for (const conn of internalOutputs) {
         const targetNewDepth = newDepth + 1;
         if (targetNewDepth > (localDepths.get(conn.target) || 0)) {
@@ -132,13 +147,25 @@ const calculateLocalDepthsSimple = (
       }
     }
 
-    groupComps.forEach(comp => {
+    groupComps.forEach((comp) => {
       if (!localDepths.has(comp.id)) localDepths.set(comp.id, 0);
     });
   }
 
   return localDepths;
 };
+
+interface DuplicateState {
+  component: VectorComponent | null;
+  isDragging: boolean;
+  cursorPosition: { x: number; y: number };
+}
+
+interface ContextMenuState {
+  isOpen: boolean;
+  position: { x: number; y: number };
+  componentId: string | null;
+}
 
 interface PipelineState {
   nodes: Node[];
@@ -150,6 +177,8 @@ interface PipelineState {
   global: GlobalConfig;
 
   selectedComponent: VectorComponent | null;
+  duplicateState: DuplicateState;
+  contextMenuState: ContextMenuState;
 
   setNodes: (nodes: Node[]) => void;
   setEdges: (edges: Edge[]) => void;
@@ -160,7 +189,19 @@ interface PipelineState {
   addComponent: (component: VectorComponent) => void;
   updateComponent: (id: string, updates: Partial<VectorComponent>) => void;
   deleteComponent: (id: string) => void;
+  duplicateComponent: (componentId: string) => VectorComponent;
   selectComponent: (component: VectorComponent | null) => void;
+
+  startDuplication: (componentId: string) => void;
+  updateDuplicatePosition: (position: { x: number; y: number }) => void;
+  placeDuplicate: (flowPosition: { x: number; y: number }) => void;
+  cancelDuplication: () => void;
+
+  openContextMenu: (
+    position: { x: number; y: number },
+    componentId: string
+  ) => void;
+  closeContextMenu: () => void;
 
   setGlobalConfig: (config: GlobalConfig) => void;
 
@@ -170,7 +211,10 @@ interface PipelineState {
 
   getComponentDepth: (componentId: string) => number;
   getComponentLocalZ: (componentId: string) => number;
-  getComponentGridPosition: (componentId: string) => { col: number; row: number };
+  getComponentGridPosition: (componentId: string) => {
+    col: number;
+    row: number;
+  };
 }
 
 const convertComponentToNode = (component: VectorComponent): Node => ({
@@ -192,22 +236,22 @@ const convertConnectionToEdge = (connection: VectorConnection): Edge => ({
   target: connection.target,
   sourceHandle: connection.sourceHandle,
   targetHandle: connection.targetHandle,
-  type: 'smoothstep',
+  type: "smoothstep",
   markerEnd: {
     type: MarkerType.ArrowClosed,
     width: 20,
     height: 20,
-    color: '#374151',
+    color: "#374151",
   },
   style: {
     strokeWidth: 2,
-    stroke: '#374151',
+    stroke: "#374151",
   },
 });
 
 const convertGroupToNode = (group: VectorGroup): Node => ({
   id: `group-${group.id}`,
-  type: 'group',
+  type: "group",
   position: group.position || { x: 0, y: 0 },
   data: { group },
   style: {
@@ -227,16 +271,26 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
   groups: [],
   global: {},
   selectedComponent: null,
+  duplicateState: {
+    component: null,
+    isDragging: false,
+    cursorPosition: { x: 0, y: 0 },
+  },
+  contextMenuState: {
+    isOpen: false,
+    position: { x: 0, y: 0 },
+    componentId: null,
+  },
 
-  setNodes: nodes => set({ nodes }),
-  setEdges: edges => set({ edges }),
+  setNodes: (nodes) => set({ nodes }),
+  setEdges: (edges) => set({ edges }),
 
-  onNodesChange: changes => {
+  onNodesChange: (changes) => {
     const { nodes, components } = get();
     const updatedNodes = applyNodeChanges(changes, nodes);
 
-    const updatedComponents = components.map(component => {
-      const node = updatedNodes.find(n => n.id === component.id);
+    const updatedComponents = components.map((component) => {
+      const node = updatedNodes.find((n) => n.id === component.id);
       if (node && node.position) {
         return { ...component, position: node.position };
       }
@@ -246,26 +300,26 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
     set({ nodes: updatedNodes, components: updatedComponents });
   },
 
-  onEdgesChange: changes => {
+  onEdgesChange: (changes) => {
     const { edges } = get();
     set({ edges: applyEdgeChanges(changes, edges) });
   },
 
-  onConnect: connection => {
+  onConnect: (connection) => {
     const { edges } = get();
     const newEdge = {
       ...connection,
       id: `${connection.source}-${connection.target}`,
-      type: 'smoothstep',
+      type: "smoothstep",
       markerEnd: {
         type: MarkerType.ArrowClosed,
         width: 20,
         height: 20,
-        color: '#374151',
+        color: "#374151",
       },
       style: {
         strokeWidth: 2,
-        stroke: '#374151',
+        stroke: "#374151",
       },
     } as Edge;
 
@@ -286,7 +340,7 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
     });
   },
 
-  addComponent: component => {
+  addComponent: (component) => {
     const { components, nodes } = get();
     const newComponents = [...components, component];
     const newNodes = [...nodes, convertComponentToNode(component)];
@@ -299,10 +353,15 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
 
   updateComponent: (id, updates) => {
     const { components, nodes } = get();
-    const updatedComponents = components.map(c => (c.id === id ? { ...c, ...updates } : c));
-    const updatedNodes = nodes.map(n =>
+    const updatedComponents = components.map((c) =>
+      c.id === id ? { ...c, ...updates } : c
+    );
+    const updatedNodes = nodes.map((n) =>
       n.id === id
-        ? { ...n, data: { ...n.data, component: { ...n.data.component, ...updates } } }
+        ? {
+            ...n,
+            data: { ...n.data, component: { ...n.data.component, ...updates } },
+          }
         : n
     );
 
@@ -312,12 +371,16 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
     });
   },
 
-  deleteComponent: id => {
+  deleteComponent: (id) => {
     const { components, nodes, edges, connections } = get();
-    const filteredComponents = components.filter(c => c.id !== id);
-    const filteredNodes = nodes.filter(n => n.id !== id);
-    const filteredEdges = edges.filter(e => e.source !== id && e.target !== id);
-    const filteredConnections = connections.filter(c => c.source !== id && c.target !== id);
+    const filteredComponents = components.filter((c) => c.id !== id);
+    const filteredNodes = nodes.filter((n) => n.id !== id);
+    const filteredEdges = edges.filter(
+      (e) => e.source !== id && e.target !== id
+    );
+    const filteredConnections = connections.filter(
+      (c) => c.source !== id && c.target !== id
+    );
 
     set({
       components: filteredComponents,
@@ -328,30 +391,150 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
     });
   },
 
-  selectComponent: component => set({ selectedComponent: component }),
+  duplicateComponent: (componentId) => {
+    const { components } = get();
+    const originalComponent = components.find((c) => c.id === componentId);
+    if (!originalComponent) {
+      throw new Error(`Component with id ${componentId} not found`);
+    }
 
-  setGlobalConfig: config => set({ global: config }),
+    // Generate a unique name with increment
+    const generateUniqueName = (baseName: string) => {
+      const existingNames = new Set(components.map((c) => c.name));
 
-  loadPipeline: pipeline => {
+      // Extract base name and current number if it exists
+      const match = baseName.match(/^(.*?)(?:\s*\((\d+)\))?$/);
+      const baseNameOnly = match ? match[1].trim() : baseName;
+
+      let counter = 1;
+      let newName = `${baseNameOnly} (${counter})`;
+
+      while (existingNames.has(newName)) {
+        counter++;
+        newName = `${baseNameOnly} (${counter})`;
+      }
+
+      return newName;
+    };
+
+    // Create duplicate component
+    const duplicateComponent: VectorComponent = {
+      ...originalComponent,
+      id: `${originalComponent.id}_${Date.now()}_${Math.random()
+        .toString(36)
+        .substr(2, 9)}`,
+      name: generateUniqueName(originalComponent.name || "Component"),
+      position: {
+        x: originalComponent.position.x + 50, // Offset slightly
+        y: originalComponent.position.y + 50,
+      },
+      inputs: [], // Reset inputs for duplicate
+    };
+
+    return duplicateComponent;
+  },
+
+  startDuplication: (componentId) => {
+    const duplicatedComponent = get().duplicateComponent(componentId);
+    set({
+      duplicateState: {
+        component: duplicatedComponent,
+        isDragging: true,
+        cursorPosition: { x: 0, y: 0 },
+      },
+    });
+  },
+
+  updateDuplicatePosition: (position) => {
+    const { duplicateState } = get();
+    if (duplicateState.isDragging) {
+      set({
+        duplicateState: {
+          ...duplicateState,
+          cursorPosition: position,
+        },
+      });
+    }
+  },
+
+  placeDuplicate: (flowPosition) => {
+    const { duplicateState } = get();
+    if (duplicateState.component && duplicateState.isDragging) {
+      const finalComponent = {
+        ...duplicateState.component,
+        position: flowPosition,
+      };
+
+      get().addComponent(finalComponent);
+
+      set({
+        duplicateState: {
+          component: null,
+          isDragging: false,
+          cursorPosition: { x: 0, y: 0 },
+        },
+        selectedComponent: finalComponent,
+      });
+    }
+  },
+
+  cancelDuplication: () => {
+    set({
+      duplicateState: {
+        component: null,
+        isDragging: false,
+        cursorPosition: { x: 0, y: 0 },
+      },
+    });
+  },
+
+  openContextMenu: (position, componentId) => {
+    set({
+      contextMenuState: {
+        isOpen: true,
+        position,
+        componentId,
+      },
+    });
+  },
+
+  closeContextMenu: () => {
+    set({
+      contextMenuState: {
+        isOpen: false,
+        position: { x: 0, y: 0 },
+        componentId: null,
+      },
+    });
+  },
+
+  selectComponent: (component) => set({ selectedComponent: component }),
+
+  setGlobalConfig: (config) => set({ global: config }),
+
+  loadPipeline: (pipeline) => {
     const componentNodes = pipeline.components.map(convertComponentToNode);
 
     const groupNodes = pipeline.groups.map(convertGroupToNode);
 
-    const groupedComponents = groupComponents(pipeline.components, pipeline.groups);
+    const groupedComponents = groupComponents(
+      pipeline.components,
+      pipeline.groups
+    );
 
-    const nodesWithParents = componentNodes.map(node => {
-      const component = pipeline.components.find(c => c.id === node.id);
+    const nodesWithParents = componentNodes.map((node) => {
+      const component = pipeline.components.find((c) => c.id === node.id);
       if (component) {
-        const parentGroup = pipeline.groups.find(group => {
+        const parentGroup = pipeline.groups.find((group) => {
           const components = groupedComponents[group.id];
-          return components.some(c => c.id === component.id);
+          return components.some((c) => c.id === component.id);
         });
 
         if (parentGroup) {
           return {
             ...node,
             parentId: `group-${parentGroup.id}`,
-            extent: 'parent' as const,
+            extent: "parent" as const,
             position: {
               x: component.position.x - (parentGroup.position?.x || 0),
               y: component.position.y - (parentGroup.position?.y || 0),
@@ -362,13 +545,22 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
       return node;
     });
 
-    const connectionsWithHandles = pipeline.connections.map(connection => {
-      const targetComponent = pipeline.components.find(c => c.id === connection.target);
-      if (targetComponent && targetComponent.inputs && targetComponent.inputs.length > 1) {
-        const inputIndex = targetComponent.inputs.findIndex(input => {
-          if (input.includes('.')) {
-            const [sourceId, sourceHandle] = input.split('.');
-            return sourceId === connection.source && sourceHandle === connection.sourceHandle;
+    const connectionsWithHandles = pipeline.connections.map((connection) => {
+      const targetComponent = pipeline.components.find(
+        (c) => c.id === connection.target
+      );
+      if (
+        targetComponent &&
+        targetComponent.inputs &&
+        targetComponent.inputs.length > 1
+      ) {
+        const inputIndex = targetComponent.inputs.findIndex((input) => {
+          if (input.includes(".")) {
+            const [sourceId, sourceHandle] = input.split(".");
+            return (
+              sourceId === connection.source &&
+              sourceHandle === connection.sourceHandle
+            );
           }
 
           return input === connection.source;
@@ -433,9 +625,14 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
     const depths = new Map<string, number>();
     const visited = new Set<string>();
 
-    const sources = components.filter(comp => !connections.some(conn => conn.target === comp.id));
+    const sources = components.filter(
+      (comp) => !connections.some((conn) => conn.target === comp.id)
+    );
 
-    const queue: { id: string; depth: number }[] = sources.map(s => ({ id: s.id, depth: 0 }));
+    const queue: { id: string; depth: number }[] = sources.map((s) => ({
+      id: s.id,
+      depth: 0,
+    }));
 
     while (queue.length > 0) {
       const { id, depth } = queue.shift()!;
@@ -450,7 +647,9 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
       visited.add(id);
       depths.set(id, newDepth);
 
-      const outputConnections = connections.filter(conn => conn.source === id);
+      const outputConnections = connections.filter(
+        (conn) => conn.source === id
+      );
       for (const conn of outputConnections) {
         const targetCurrentDepth = depths.get(conn.target) || 0;
         const targetNewDepth = newDepth + 1;
@@ -461,10 +660,10 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
       }
     }
 
-    groups.forEach(group => {
+    groups.forEach((group) => {
       if (group.links) {
-        group.links.forEach(link => {
-          if (link.type === 'external pipeline') {
+        group.links.forEach((link) => {
+          if (link.type === "external pipeline") {
             const fromDepth = depths.get(link.from);
             if (fromDepth !== undefined) {
               const requiredToDepth = fromDepth + 1;
@@ -494,24 +693,28 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
 
       zVisited.add(compId);
 
-      const component = components.find(c => c.id === compId);
+      const component = components.find((c) => c.id === compId);
       if (!component) {
         zValues.set(compId, 0);
         return 0;
       }
 
       const componentDepth = depths.get(compId) || 0;
-      const inputConnections = connections.filter(conn => conn.target === compId);
+      const inputConnections = connections.filter(
+        (conn) => conn.target === compId
+      );
 
       if (inputConnections.length === 0) {
         zValues.set(compId, 0);
         return 0;
       }
 
-      const inputZValues = inputConnections.map(conn => calculateZRecursive(conn.source));
+      const inputZValues = inputConnections.map((conn) =>
+        calculateZRecursive(conn.source)
+      );
       const maxInputZ = Math.max(...inputZValues, 0);
 
-      const hasSkippedInput = inputConnections.some(conn => {
+      const hasSkippedInput = inputConnections.some((conn) => {
         const inputDepth = depths.get(conn.source) || 0;
         return inputDepth < componentDepth - 1;
       });
@@ -522,7 +725,7 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
       return z;
     };
 
-    componentsByDepth.forEach(component => {
+    componentsByDepth.forEach((component) => {
       calculateZRecursive(component.id);
     });
 
@@ -531,13 +734,13 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
 
   getComponentGridPosition: (componentId: string) => {
     const { components, groups } = get();
-    const component = components.find(c => c.id === componentId);
+    const component = components.find((c) => c.id === componentId);
     if (!component) return { col: 0, row: 0 };
 
     const groupedComponents = groupComponents(components, groups);
-    const componentGroup = groups.find(group => {
+    const componentGroup = groups.find((group) => {
       const groupComps = groupedComponents[group.id] || [];
-      return groupComps.some(c => c.id === componentId);
+      return groupComps.some((c) => c.id === componentId);
     });
 
     if (!componentGroup || !componentGroup.position) {

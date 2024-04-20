@@ -1,16 +1,18 @@
-import React, { useCallback, useRef } from "react";
+import React, { useState, useCallback, useRef, useEffect } from "react";
 import ReactFlow, {
   Background,
   Controls,
   MiniMap,
   ReactFlowProvider,
   ReactFlowInstance,
+  useReactFlow,
 } from "reactflow";
 import { SourceBlock, TransformBlock, SinkBlock, GroupBlock } from "../blocks";
 import { usePipelineStore } from "../../stores/pipelineStore";
 import { VectorComponent } from "../../types";
 import { ComponentDefinition } from "../../data/componentDefinitions";
-import { AddNodeButton } from "./AddNodeButton";
+import { AddComponentModal } from "./AddComponentModal";
+import { CanvasContextMenu } from "./CanvasContextMenu";
 
 const nodeTypes = {
   source: SourceBlock,
@@ -22,6 +24,26 @@ const nodeTypes = {
 export const PipelineCanvas: React.FC = () => {
   const reactFlowWrapper = useRef<HTMLDivElement>(null);
   const reactFlowInstance = useRef<ReactFlowInstance | null>(null);
+  const { getViewport } = useReactFlow();
+  const [modalState, setModalState] = useState<{
+    isOpen: boolean;
+    position: { x: number; y: number };
+    screenPosition: { x: number; y: number };
+  }>({
+    isOpen: false,
+    position: { x: 0, y: 0 },
+    screenPosition: { x: 0, y: 0 },
+  });
+
+  const [canvasContextMenu, setCanvasContextMenu] = useState<{
+    isOpen: boolean;
+    position: { x: number; y: number };
+    flowPosition: { x: number; y: number };
+  }>({
+    isOpen: false,
+    position: { x: 0, y: 0 },
+    flowPosition: { x: 0, y: 0 },
+  });
 
   const {
     nodes,
@@ -30,6 +52,11 @@ export const PipelineCanvas: React.FC = () => {
     onEdgesChange,
     onConnect,
     addComponent,
+    duplicateState,
+    updateDuplicatePosition,
+    placeDuplicate,
+    cancelDuplication,
+    closeContextMenu,
   } = usePipelineStore();
 
   const onInit = useCallback((instance: ReactFlowInstance) => {
@@ -40,6 +67,53 @@ export const PipelineCanvas: React.FC = () => {
     event.preventDefault();
     event.dataTransfer.dropEffect = "move";
   }, []);
+
+  const onPaneContextMenu = useCallback(
+    (event: React.MouseEvent) => {
+      event.preventDefault();
+      // Close any open component context menus when opening canvas context menu
+      closeContextMenu();
+
+      const reactFlowBounds = reactFlowWrapper.current?.getBoundingClientRect();
+      if (!reactFlowBounds || !reactFlowInstance.current) {
+        return;
+      }
+
+      // Calculate the position in the flow coordinates for component placement
+      const flowPosition = reactFlowInstance.current.project({
+        x: event.clientX - reactFlowBounds.left,
+        y: event.clientY - reactFlowBounds.top,
+      });
+
+      // Screen position for context menu placement
+      const screenPosition = {
+        x: event.clientX,
+        y: event.clientY,
+      };
+
+      setCanvasContextMenu({
+        isOpen: true,
+        position: screenPosition,
+        flowPosition: flowPosition,
+      });
+    },
+    [closeContextMenu]
+  );
+
+  const handleAddComponent = useCallback(() => {
+    // Close the context menu and open the modal
+    setCanvasContextMenu({
+      isOpen: false,
+      position: { x: 0, y: 0 },
+      flowPosition: { x: 0, y: 0 },
+    });
+
+    setModalState({
+      isOpen: true,
+      position: canvasContextMenu.flowPosition,
+      screenPosition: canvasContextMenu.position,
+    });
+  }, [canvasContextMenu]);
 
   const onDrop = useCallback(
     (event: React.DragEvent) => {
@@ -83,13 +157,79 @@ export const PipelineCanvas: React.FC = () => {
     [addComponent]
   );
 
+  const closeModal = useCallback(() => {
+    setModalState({
+      isOpen: false,
+      position: { x: 0, y: 0 },
+      screenPosition: { x: 0, y: 0 },
+    });
+  }, []);
+
+  const closeCanvasContextMenu = useCallback(() => {
+    setCanvasContextMenu({
+      isOpen: false,
+      position: { x: 0, y: 0 },
+      flowPosition: { x: 0, y: 0 },
+    });
+  }, []);
+
+  // Handle mouse movement for duplicate component following cursor
+  const onPaneMouseMove = useCallback(
+    (event: React.MouseEvent) => {
+      if (duplicateState.isDragging) {
+        updateDuplicatePosition({
+          x: event.clientX,
+          y: event.clientY,
+        });
+      }
+    },
+    [duplicateState.isDragging, updateDuplicatePosition]
+  );
+
+  // Handle click to place duplicate component and close context menus
+  const onPaneClick = useCallback(
+    (event: React.MouseEvent) => {
+      // Always close context menus on left click anywhere
+      closeContextMenu();
+      closeCanvasContextMenu();
+
+      if (duplicateState.isDragging && reactFlowInstance.current) {
+        const reactFlowBounds =
+          reactFlowWrapper.current?.getBoundingClientRect();
+        if (reactFlowBounds) {
+          const flowPosition = reactFlowInstance.current.project({
+            x: event.clientX - reactFlowBounds.left,
+            y: event.clientY - reactFlowBounds.top,
+          });
+          placeDuplicate(flowPosition);
+        }
+      }
+    },
+    [
+      duplicateState.isDragging,
+      placeDuplicate,
+      closeContextMenu,
+      closeCanvasContextMenu,
+    ]
+  );
+
+  // ESC key handler to cancel duplication and close context menus
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        if (duplicateState.isDragging) {
+          cancelDuplication();
+        }
+        closeContextMenu();
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [duplicateState.isDragging, cancelDuplication, closeContextMenu]);
+
   return (
     <div className="flex-1 h-full relative" ref={reactFlowWrapper}>
-      {/* Add Node Button - Positioned in top-left corner */}
-      <div className="absolute top-4 left-4 z-10">
-        <AddNodeButton />
-      </div>
-
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -99,6 +239,9 @@ export const PipelineCanvas: React.FC = () => {
         onInit={onInit}
         onDrop={onDrop}
         onDragOver={onDragOver}
+        onPaneContextMenu={onPaneContextMenu}
+        onPaneMouseMove={onPaneMouseMove}
+        onPaneClick={onPaneClick}
         nodeTypes={nodeTypes}
         fitView
         fitViewOptions={{
@@ -109,6 +252,12 @@ export const PipelineCanvas: React.FC = () => {
         defaultViewport={{ x: 0, y: 0, zoom: 0.8 }}
         attributionPosition="bottom-left"
         className="bg-transparent"
+        disableKeyboardA11y={false}
+        elementsSelectable={true}
+        nodesConnectable={true}
+        nodesDraggable={true}
+        panOnDrag={true}
+        selectNodesOnDrag={false}
         style={{
           background:
             "radial-gradient(circle at 50% 50%, rgba(255,255,255,0.1) 0%, transparent 70%)",
@@ -142,6 +291,83 @@ export const PipelineCanvas: React.FC = () => {
           }}
         />
       </ReactFlow>
+
+      {/* Floating duplicate component */}
+      {duplicateState.isDragging && duplicateState.component && (
+        <div
+          className="fixed pointer-events-none z-50"
+          style={{
+            left: duplicateState.cursorPosition.x,
+            top: duplicateState.cursorPosition.y,
+            transform: `translate(-50%, -50%) scale(${getViewport().zoom})`,
+          }}
+        >
+          <div
+            className={`
+              backdrop-blur-sm border-2 rounded-xl 
+              opacity-80 border-white/60 shadow-2xl 
+              transition-all duration-300 flex flex-col animate-fade-in
+              relative overflow-hidden cursor-crosshair
+            `}
+            style={{
+              width: "200px",
+              height: "80px",
+              background: "rgba(255, 255, 255, 0.1)",
+              backdropFilter: "blur(10px)",
+            }}
+          >
+            <div
+              className="text-white px-3 py-2 flex-1 flex flex-col justify-center rounded-t-lg relative z-10 font-bold"
+              style={{
+                background:
+                  duplicateState.component.type === "source"
+                    ? "linear-gradient(45deg, #10b981, #06b6d4)"
+                    : duplicateState.component.type === "transform"
+                    ? duplicateState.component.subtype === "route"
+                      ? "linear-gradient(45deg, #8b5cf6, #ec4899)"
+                      : "linear-gradient(45deg, #3b82f6, #8b5cf6)"
+                    : "linear-gradient(45deg, #ef4444, #f97316)",
+              }}
+            >
+              <div
+                className="text-sm font-bold text-center leading-tight break-words"
+                style={{
+                  textShadow:
+                    "0 2px 4px rgba(0, 0, 0, 0.8), 0 0 8px rgba(0, 0, 0, 0.4)",
+                  color: "white",
+                }}
+              >
+                {duplicateState.component.name || "Unnamed Component"}
+              </div>
+              <div
+                className="text-xs text-center mt-1 font-medium"
+                style={{
+                  textShadow: "0 1px 3px rgba(0, 0, 0, 0.8)",
+                  color: "rgba(255, 255, 255, 0.9)",
+                }}
+              >
+                {duplicateState.component.subtype}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Canvas Context Menu */}
+      <CanvasContextMenu
+        isOpen={canvasContextMenu.isOpen}
+        position={canvasContextMenu.position}
+        onClose={closeCanvasContextMenu}
+        onAddComponent={handleAddComponent}
+      />
+
+      {/* Add Component Modal */}
+      <AddComponentModal
+        isOpen={modalState.isOpen}
+        position={modalState.screenPosition}
+        flowPosition={modalState.position}
+        onClose={closeModal}
+      />
     </div>
   );
 };

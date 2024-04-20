@@ -1,7 +1,9 @@
 import React from "react";
+import { createPortal } from "react-dom";
 import { Handle, Position, NodeProps } from "reactflow";
 import type { VectorComponent } from "../../types/vector";
 import { usePipelineStore } from "../../stores/pipelineStore";
+import { ContextMenu, ContextMenuItem } from "../ui/ContextMenu";
 
 interface BaseBlockProps extends NodeProps {
   data: {
@@ -14,12 +16,56 @@ interface BaseBlockProps extends NodeProps {
 }
 
 export const BaseBlock: React.FC<BaseBlockProps> = ({ data, selected }) => {
-  const { selectComponent } = usePipelineStore();
+  const {
+    selectComponent,
+    deleteComponent,
+    startDuplication,
+    contextMenuState,
+    openContextMenu,
+    closeContextMenu,
+  } = usePipelineStore();
   const { component } = data;
 
   const handleClick = () => {
+    // Close context menu if open
+    closeContextMenu();
     selectComponent(component);
   };
+
+  const handleRightClick = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    e.nativeEvent.stopImmediatePropagation();
+
+    // Use requestAnimationFrame for better timing
+    requestAnimationFrame(() => {
+      openContextMenu({ x: e.clientX, y: e.clientY }, component.id);
+    });
+  };
+
+  const contextMenuItems: ContextMenuItem[] = [
+    {
+      id: "select",
+      label: "Select",
+      icon: "👆",
+      action: () => selectComponent(component),
+    },
+    {
+      id: "duplicate",
+      label: "Duplicate",
+      icon: "📋",
+      action: () => {
+        startDuplication(component.id);
+      },
+    },
+    {
+      id: "delete",
+      label: "Remove",
+      icon: "🗑️",
+      action: () => deleteComponent(component.id),
+      danger: true,
+    },
+  ];
 
   const getTypeColor = (type: string) => {
     switch (type) {
@@ -75,6 +121,7 @@ export const BaseBlock: React.FC<BaseBlockProps> = ({ data, selected }) => {
         backdropFilter: "blur(10px)",
       }}
       onClick={handleClick}
+      onContextMenu={handleRightClick}
     >
       {/* Input handles - multiple ports for components with multiple inputs */}
       {component.type !== "source" && (
@@ -113,7 +160,7 @@ export const BaseBlock: React.FC<BaseBlockProps> = ({ data, selected }) => {
         style={{
           background: typeColors.fallback,
           backgroundSize: "400% 400%",
-          animation: selected ? "gradient-shift 3s ease infinite" : "none",
+          animation: selected ? "gradient-shift 3s ease infinite" : undefined,
           border: "none",
         }}
       >
@@ -191,6 +238,18 @@ export const BaseBlock: React.FC<BaseBlockProps> = ({ data, selected }) => {
           }}
         />
       )}
+      {/* Context Menu - rendered via portal to avoid React Flow interference */}
+      {contextMenuState.isOpen &&
+        contextMenuState.componentId === component.id &&
+        createPortal(
+          <ContextMenu
+            isOpen={contextMenuState.isOpen}
+            position={contextMenuState.position}
+            items={contextMenuItems}
+            onClose={closeContextMenu}
+          />,
+          document.body
+        )}
     </div>
   );
 };

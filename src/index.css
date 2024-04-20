@@ -7,8 +7,74 @@
 
 :root {
   font-family: "Inter", system-ui, Avenir, Helvetica, Arial, sans-serif;
-  --glassmorphism-bg: rgba(255, 255, 255, 0.1);
-  --glassmorphism-border: rgba(255, 255, 255, 0.2);
+
+  /* shadcn/ui CSS Variables */
+  --background: 222.2 84% 4.9%;
+  --foreground: 210 40% 98%;
+  --card: 222.2 84% 4.9%;
+  --card-foreground: 210 40% 98%;
+  --popover: 222.2 84% 4.9%;
+  --popover-foreground: 210 40% 98%;
+  --primary: 210 40% 98%;
+  --primary-foreground: 222.2 84% 4.9%;
+  --secondary: 217.2 32.6% 17.5%;
+  --secondary-foreground: 210 40% 98%;
+  --muted: 217.2 32.6% 17.5%;
+  --muted-foreground: 215 20.2% 65.1%;
+  --accent: 217.2 32.6% 17.5%;
+  --accent-foreground: 210 40% 98%;
+  --destructive: 0 62.8% 30.6%;
+  --destructive-foreground: 210 40% 98%;
+  --border: 217.2 32.6% 17.5%;
+  --input: 217.2 32.6% 17.5%;
+  --ring: 212.7 26.8% 83.9%;
+  --radius: 0.5rem;
+
+  /* Dark Theme Color System */
+  --primary-900: #0f172a;
+  --primary-800: #1e293b;
+  --primary-700: #334155;
+  --primary-600: #475569;
+  --primary-500: #64748b;
+  --primary-400: #94a3b8;
+  --primary-300: #cbd5e1;
+  --primary-200: #e2e8f0;
+  --primary-100: #f1f5f9;
+
+  /* Accent Colors */
+  --accent-blue: #3b82f6;
+  --accent-purple: #8b5cf6;
+  --accent-emerald: #10b981;
+  --accent-orange: #f97316;
+  --accent-red: #ef4444;
+  --accent-yellow: #eab308;
+
+  /* Semantic Colors */
+  --success: #22c55e;
+  --warning: #f59e0b;
+  --error: #dc2626;
+  --info: #06b6d4;
+
+  /* UI Element Colors */
+  --surface-primary: rgba(15, 23, 42, 0.95);
+  --surface-secondary: rgba(30, 41, 59, 0.9);
+  --surface-tertiary: rgba(51, 65, 85, 0.8);
+  --surface-elevated: rgba(71, 85, 105, 0.6);
+
+  --border-primary: rgba(148, 163, 184, 0.2);
+  --border-secondary: rgba(148, 163, 184, 0.15);
+  --border-hover: rgba(148, 163, 184, 0.3);
+
+  --text-primary: #f8fafc;
+  --text-secondary: #e2e8f0;
+  --text-tertiary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --text-disabled: #64748b;
+
+  /* Glassmorphism improved */
+  --glassmorphism-bg: var(--surface-secondary);
+  --glassmorphism-border: var(--border-primary);
+  --glassmorphism-backdrop-blur: 12px;
 }
 
 * {
@@ -32,10 +98,98 @@ body {
 /* Glassmorphism utility classes */
 .glassmorphism {
   background: var(--glassmorphism-bg);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(var(--glassmorphism-backdrop-blur));
+  -webkit-backdrop-filter: blur(var(--glassmorphism-backdrop-blur));
   border: 1px solid var(--glassmorphism-border);
-  box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+  box-shadow: 0 8px 32px 0 rgba(15, 23, 42, 0.6);
+}
+
+/* UI Surface Classes */
+.surface-primary {
+  background: var(--surface-primary);
+  color: var(--text-primary);
+}
+
+.surface-secondary {
+  background: var(--surface-secondary);
+  color: var(--text-secondary);
+}
+
+.surface-tertiary {
+  background: var(--surface-tertiary);
+  color: var(--text-tertiary);
+}
+
+.surface-elevated {
+  background: var(--surface-elevated);
+  color: var(--text-secondary);
+}
+
+/* Border utilities */
+.border-primary {
+  border-color: var(--border-primary);
+}
+
+.border-secondary {
+  border-color: var(--border-secondary);
+}
+
+.border-hover {
+  border-color: var(--border-hover);
+}
+
+/* Text color utilities */
+.text-primary {
+  color: var(--text-primary);
+}
+
+.text-secondary {
+  color: var(--text-secondary);
+}
+
+.text-tertiary {
+  color: var(--text-tertiary);
+}
+
+.text-muted {
+  color: var(--text-muted);
+}
+
+.text-disabled {
+  color: var(--text-disabled);
+}
+
+/* Hover state utilities */
+.hover\:surface-primary:hover {
+  background: var(--surface-primary);
+}
+
+.hover\:surface-secondary:hover {
+  background: var(--surface-secondary);
+}
+
+.hover\:surface-tertiary:hover {
+  background: var(--surface-tertiary);
+}
+
+.hover\:surface-elevated:hover {
+  background: var(--surface-elevated);
+}
+
+.hover\:text-primary:hover {
+  color: var(--text-primary);
+}
+
+.hover\:text-secondary:hover {
+  color: var(--text-secondary);
+}
+
+.hover\:text-tertiary:hover {
+  color: var(--text-tertiary);
+}
+
+.hover\:border-hover:hover {
+  border-color: var(--border-hover);
 }
 
 /* Enhanced scrollbar styling */
@@ -226,6 +380,10 @@ body {
   animation: fadeIn 0.3s ease-out;
 }
 
+.animate-slide-in {
+  animation: slideIn 0.2s ease-out;
+}
+
 .animate-pulse-slow {
   animation: pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
@@ -233,9 +391,22 @@ body {
 @keyframes fadeIn {
   0% {
     opacity: 0;
+    transform: translateY(-8px);
   }
   100% {
     opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slideIn {
+  0% {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
   }
 }
 

@@ -1,7 +1,5 @@
 import React, { useState } from "react";
-import { PipelineCanvasWithProvider } from "./components/canvas/PipelineCanvas";
-import { ConfigEditor } from "./components/editors/ConfigEditor";
-import { HeaderMenu } from "./components/menu/HeaderMenu";
+import { MainLayout } from "./components/layout/MainLayout";
 import { usePipelineStore } from "./stores/pipelineStore";
 import { parseVectorToml, generateVectorToml } from "./utils/tomlParser";
 import {
@@ -22,7 +20,7 @@ function App() {
     groups,
   } = usePipelineStore();
   const [importError, setImportError] = useState<string | null>(null);
-  const [selectedLayout, setSelectedLayout] = useState<string>("depth-based");
+  const [selectedLayout] = useState<string>("depth-based");
 
   const handleImportToml = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -246,36 +244,14 @@ function App() {
   };
 
   return (
-    <div className="h-screen flex flex-col relative overflow-hidden">
-      {/* Animated background elements */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute -top-1/2 -right-1/2 w-full h-full bg-gradient-radial from-blue-400/20 via-purple-400/10 to-transparent animate-pulse-slow"></div>
-        <div className="absolute -bottom-1/2 -left-1/2 w-full h-full bg-gradient-radial from-emerald-400/20 via-cyan-400/10 to-transparent animate-pulse-slow"></div>
-      </div>
-
-      {/* Header */}
-      <HeaderMenu
-        onImportToml={handleImportToml}
-        onExportToml={handleExportToml}
-        onLoadDemo={handleLoadDemo}
-        onClear={clearPipeline}
-        selectedLayout={selectedLayout}
-        onLayoutChange={setSelectedLayout}
-        onApplyLayout={handleAutoLayout}
-        onExportElkJson={handleExportElkJson}
-        hasComponents={components.length > 0}
-        importError={importError}
-      />
-
-      {/* Main Content */}
-      <div className="flex-1 flex relative z-10">
-        {/* Canvas - Now takes full width minus config editor */}
-        <PipelineCanvasWithProvider />
-
-        {/* Configuration Editor */}
-        <ConfigEditor />
-      </div>
-    </div>
+    <MainLayout
+      onImportToml={handleImportToml}
+      onExportToml={handleExportToml}
+      onLoadDemo={handleLoadDemo}
+      onClearPipeline={clearPipeline}
+      hasComponents={components.length > 0}
+      importError={importError}
+    />
   );
 }
 
