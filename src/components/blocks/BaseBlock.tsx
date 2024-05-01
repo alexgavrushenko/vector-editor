@@ -226,18 +226,19 @@ export const BaseBlock: React.FC<BaseBlockProps> = ({ data, selected }) => {
       )}
 
       {/* Special handles for transforms with reroute_dropped */}
-      {component.type === "transform" && component.config.reroute_dropped && (
-        <Handle
-          type="source"
-          position={Position.Right}
-          id="dropped"
-          className="w-2 h-2 bg-red-400 border-white border"
-          style={{
-            bottom: 5,
-            right: -4,
-          }}
-        />
-      )}
+      {component.type === "transform" &&
+        Boolean(component.config.reroute_dropped) && (
+          <Handle
+            type="source"
+            position={Position.Right}
+            id="dropped"
+            className="w-2 h-2 bg-red-400 border-white border"
+            style={{
+              bottom: 5,
+              right: -4,
+            }}
+          />
+        )}
       {/* Context Menu - rendered via portal to avoid React Flow interference */}
       {contextMenuState.isOpen &&
         contextMenuState.componentId === component.id &&

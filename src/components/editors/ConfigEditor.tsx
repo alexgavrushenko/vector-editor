@@ -4,13 +4,8 @@ import { usePipelineStore } from "../../stores/pipelineStore";
 import { getComponentDefinition } from "../../data/componentDefinitions";
 
 export const ConfigEditor: React.FC = () => {
-  const {
-    selectedComponent,
-    updateComponent,
-    getComponentDepth,
-    getComponentLocalZ,
-    getComponentGridPosition,
-  } = usePipelineStore();
+  const { selectedComponent, updateComponent, getComponentGridPosition } =
+    usePipelineStore();
   const [configText, setConfigText] = useState("");
   const [componentName, setComponentName] = useState("");
   const [hasErrors, setHasErrors] = useState(false);
@@ -158,9 +153,7 @@ export const ConfigEditor: React.FC = () => {
             {selectedComponent.subtype}
           </div>
           <div>
-            <strong>Position:</strong> Depth{" "}
-            {getComponentDepth(selectedComponent.id)}, Local Z{" "}
-            {getComponentLocalZ(selectedComponent.id)}
+            <strong>Position:</strong> N/A
           </div>
           <div>
             <strong>Coordinates:</strong> X {selectedComponent.position.x}, Y{" "}

@@ -5,13 +5,6 @@ import type {
 } from "../types/vector";
 import { groupComponents } from "./groupUtils";
 
-interface LayoutNode {
-  component: VectorComponent;
-  localDepth: number;
-  globalDepth: number;
-  z: number;
-}
-
 /**
  * Calculate global depths first for cross-group relationships
  */
@@ -81,8 +74,6 @@ export const calculateGlobalDepths = (
     }
   });
 
-  for (const [id, depth] of globalDepths.entries()) {
-  }
   return globalDepths;
 };
 
@@ -115,10 +106,8 @@ export const calculateGroupDepths = (
         if (link.type === "external pipeline") {
           hasExternalPipelineLinks = true;
 
-          const fromDepth = globalDepths.get(link.from) || 0;
           const toComponent = groupComps.find((c) => c.id === link.to);
           if (toComponent) {
-            const requiredGroupDepth = fromDepth + 1;
           }
         }
       }
@@ -200,6 +189,13 @@ export const calculateLocalDepths = (
       ...groupInternalLinks,
     ];
 
+    // Also consider external inputs to adjust local depths
+    const externalInputs = connections.filter(
+      (conn) =>
+        !groupComponentIds.has(conn.source) &&
+        groupComponentIds.has(conn.target)
+    );
+
     const groupSources = groupComps.filter(
       (comp) => !allInternalConnections.some((conn) => conn.target === comp.id)
     );
@@ -209,6 +205,12 @@ export const calculateLocalDepths = (
       id: s.id,
       depth: 0,
     }));
+
+    // For components with external inputs, ensure they get positioned after any internal sources
+    // This prevents external inputs from being positioned too early in the pipeline
+    const componentsWithExternalInputs = new Set(
+      externalInputs.map((c) => c.target)
+    );
 
     while (queue.length > 0) {
       const { id, depth } = queue.shift()!;
@@ -239,6 +241,24 @@ export const calculateLocalDepths = (
     groupComps.forEach((comp) => {
       if (!localDepths.has(comp.id)) {
         localDepths.set(comp.id, 0);
+      }
+
+      // For components with external inputs, adjust their local depth to ensure proper ordering
+      if (componentsWithExternalInputs.has(comp.id)) {
+        const currentLocalDepth = localDepths.get(comp.id) || 0;
+        // Find the maximum local depth of internal predecessors and add 1
+        const internalPredecessors = allInternalConnections
+          .filter((conn) => conn.target === comp.id)
+          .map((conn) => localDepths.get(conn.source) || 0);
+
+        if (internalPredecessors.length > 0) {
+          const maxPredecessorDepth = Math.max(...internalPredecessors);
+          const adjustedDepth = Math.max(
+            currentLocalDepth,
+            maxPredecessorDepth + 1
+          );
+          localDepths.set(comp.id, adjustedDepth);
+        }
       }
     });
   }
@@ -277,7 +297,7 @@ const calculateZ = (
         zValues.set(comp.id, 0);
       });
     } else {
-      depthGroups.forEach((comps, depth) => {
+      depthGroups.forEach((comps, _depth) => {
         if (comps.length === 1) {
           zValues.set(comps[0].id, 0);
         } else {
@@ -328,55 +348,6 @@ const calculateZ = (
 /**
  * Create layout nodes with both local and global depth information
  */
-const createLayoutNodes = (
-  components: VectorComponent[],
-  localDepths: Map<string, number>,
-  globalDepths: Map<string, number>,
-  zValues: Map<string, number>
-): LayoutNode[] => {
-  const nodes: LayoutNode[] = [];
-
-  components.forEach((comp) => {
-    const localDepth = localDepths.get(comp.id) || 0;
-    const globalDepth = globalDepths.get(comp.id) || 0;
-    const z = zValues.get(comp.id) || 0;
-
-    nodes.push({
-      component: comp,
-      localDepth,
-      globalDepth,
-      z,
-    });
-  });
-
-  return nodes;
-};
-
-/**
- * Convert layout nodes to positioned components using positioning formula
- * Column = depth (global depth)
- * Row = localZ (groupZ will be applied later)
- */
-const positionComponents = (
-  nodes: LayoutNode[],
-  groups: VectorGroup[],
-  groupedComponents: { [groupId: string]: VectorComponent[] },
-  groupDepths: Map<string, number>
-): VectorComponent[] => {
-  const COLUMN_WIDTH = 300;
-  const ROW_HEIGHT = 150;
-
-  return nodes.map((node) => {
-    const x = node.globalDepth * COLUMN_WIDTH;
-
-    const y = node.z * ROW_HEIGHT;
-
-    return {
-      ...node.component,
-      position: { x, y },
-    };
-  });
-};
 
 /**
  * Calculate group grid dimensions (rows x columns)
@@ -449,7 +420,7 @@ const alignGroups = (
   groups: VectorGroup[],
   groupedComponents: { [groupId: string]: VectorComponent[] },
   connections: VectorConnection[],
-  groupDepths: Map<string, number>,
+  _groupDepths: Map<string, number>,
   globalDepths: Map<string, number>
 ): VectorGroup[] => {
   const GROUP_VERTICAL_SPACING = 200;
@@ -504,10 +475,6 @@ const alignGroups = (
   if (globalGroup) {
     const minChildDepth = getGroupMinDepth(globalGroup.id);
     const groupX = minChildDepth * DEPTH_HORIZONTAL_SPACING;
-    const outgoing = countGroupOutgoingConnections(
-      groupedComponents[globalGroup.id] || [],
-      connections
-    );
 
     alignedGroups.push({
       ...globalGroup,
@@ -521,10 +488,6 @@ const alignGroups = (
   for (const group of sortedServiceGroups) {
     const minChildDepth = getGroupMinDepth(group.id);
     const groupX = minChildDepth * DEPTH_HORIZONTAL_SPACING;
-    const outgoing = countGroupOutgoingConnections(
-      groupedComponents[group.id] || [],
-      connections
-    );
 
     if (group.name === "logformatter") {
     }
@@ -541,10 +504,6 @@ const alignGroups = (
   for (const group of sortedOtherGroups) {
     const minChildDepth = getGroupMinDepth(group.id);
     const groupX = minChildDepth * DEPTH_HORIZONTAL_SPACING;
-    const outgoing = countGroupOutgoingConnections(
-      groupedComponents[group.id] || [],
-      connections
-    );
 
     alignedGroups.push({
       ...group,
@@ -573,10 +532,6 @@ const layoutGroupComponents = async (
   if (groupComponents.length === 0) return [];
 
   const groupComponentIds = new Set(groupComponents.map((c) => c.id));
-  const _groupConnections = connections.filter(
-    (conn) =>
-      groupComponentIds.has(conn.source) && groupComponentIds.has(conn.target)
-  );
 
   if (groupInfo.type === "service") {
     const sortedComponents = groupComponents.sort((a, b) => {
@@ -600,8 +555,6 @@ const layoutGroupComponents = async (
         },
       };
     });
-
-    positionedComponents.forEach((c) => {});
 
     return positionedComponents;
   }
@@ -679,8 +632,6 @@ export const arrangeComponentsDepthBased = async (
     groupedComponents
   );
 
-  Object.entries(groupedComponents).forEach(([groupId, comps]) => {});
-
   const allLayoutedComponents: VectorComponent[] = [];
   const layoutedGroupInfo: VectorGroup[] = [];
 
@@ -726,7 +677,6 @@ export const arrangeComponentsDepthBased = async (
   const finalGroups: VectorGroup[] = [];
   const GROUP_PADDING = 50; // Padding inside groups
   const GROUP_TOP_PADDING = 50; // Space from group border to first row of children
-  const ROW_HEIGHT = 150;
   const GROUP_VERTICAL_SPACING = 50; // Space between groups
 
   const sortedAlignedGroups = [...alignedGroups].sort((a, b) => {

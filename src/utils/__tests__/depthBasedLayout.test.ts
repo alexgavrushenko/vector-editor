@@ -242,15 +242,7 @@ describe('Depth-Based Layout', () => {
       expect(globalGroup).toBeDefined();
       expect(logformatterGroup).toBeDefined();
 
-      const globalComponents = result.components.filter(c =>
-        ['fluent_operator_input', 'route_pipeline'].includes(c.name)
-      );
-      const logformatterComponents = result.components.filter(c =>
-        ['send_to_logformatter', 'logformatter_output'].includes(c.name)
-      );
 
-      const globalMinX = Math.min(...globalComponents.map(c => c.position.x));
-      const logformatterMinX = Math.min(...logformatterComponents.map(c => c.position.x));
 
       expect(logformatterGroup!.position!.x).toBeGreaterThanOrEqual(globalGroup!.position!.x);
     });
