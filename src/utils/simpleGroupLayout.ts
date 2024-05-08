@@ -1,6 +1,9 @@
-import type { VectorComponent, VectorConnection, VectorGroup } from '../types/vector';
-import { arrangeComponentsDepthBased } from './depthBasedLayout';
-import { arrangeComponents } from './layoutUtils';
+import type {
+  VectorComponent,
+  VectorConnection,
+  VectorGroup,
+} from "../types/vector";
+import { arrangeComponentsDepthBased } from "./depthBasedLayout";
 
 /**
  * Simple external algorithm fallback - grid layout
@@ -27,55 +30,37 @@ export const arrangeComponentsSimpleGroups = async (
   groups: VectorGroup[]
 ): Promise<{ components: VectorComponent[]; groups: VectorGroup[] }> => {
   try {
-    const result = await arrangeComponentsDepthBased(components, connections, groups);
+    const result = await arrangeComponentsDepthBased(
+      components,
+      connections,
+      groups
+    );
     return result;
   } catch (error) {
-    try {
-      const layoutedComponents = await arrangeComponents(components, connections);
+    // Fallback to simple grid layout if depth-based fails
+    const layoutedComponents = simpleGridLayout(components);
 
-      const { groupComponents, calculateGroupBounds } = await import('./groupUtils');
-      const groupedComponents = groupComponents(layoutedComponents, groups);
-      const layoutedGroups: VectorGroup[] = [];
+    const { groupComponents, calculateGroupBounds } = await import(
+      "./groupUtils"
+    );
+    const groupedComponents = groupComponents(layoutedComponents, groups);
+    const layoutedGroups: VectorGroup[] = [];
 
-      for (const group of groups) {
-        const groupComponentList = groupedComponents[group.id];
-        if (groupComponentList.length === 0) continue;
+    for (const group of groups) {
+      const groupComponentList = groupedComponents[group.id];
+      if (groupComponentList.length === 0) continue;
 
-        const bounds = calculateGroupBounds(groupComponentList);
-        layoutedGroups.push({
-          ...group,
-          position: { x: bounds.x, y: bounds.y },
-          size: { width: bounds.width, height: bounds.height },
-        });
-      }
-
-      return {
-        components: layoutedComponents,
-        groups: layoutedGroups,
-      };
-    } catch (elkError) {
-      const layoutedComponents = simpleGridLayout(components);
-
-      const { groupComponents, calculateGroupBounds } = await import('./groupUtils');
-      const groupedComponents = groupComponents(layoutedComponents, groups);
-      const layoutedGroups: VectorGroup[] = [];
-
-      for (const group of groups) {
-        const groupComponentList = groupedComponents[group.id];
-        if (groupComponentList.length === 0) continue;
-
-        const bounds = calculateGroupBounds(groupComponentList);
-        layoutedGroups.push({
-          ...group,
-          position: { x: bounds.x, y: bounds.y },
-          size: { width: bounds.width, height: bounds.height },
-        });
-      }
-
-      return {
-        components: layoutedComponents,
-        groups: layoutedGroups,
-      };
+      const bounds = calculateGroupBounds(groupComponentList);
+      layoutedGroups.push({
+        ...group,
+        position: { x: bounds.x, y: bounds.y },
+        size: { width: bounds.width, height: bounds.height },
+      });
     }
+
+    return {
+      components: layoutedComponents,
+      groups: layoutedGroups,
+    };
   }
 };

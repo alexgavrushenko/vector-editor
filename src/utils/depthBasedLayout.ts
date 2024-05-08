@@ -522,7 +522,7 @@ const alignGroups = (
  */
 const layoutGroupComponents = async (
   groupComponents: VectorComponent[],
-  connections: VectorConnection[],
+  _connections: VectorConnection[],
   groupInfo: VectorGroup,
   localDepths: Map<string, number>,
   globalDepths: Map<string, number>,
@@ -531,7 +531,7 @@ const layoutGroupComponents = async (
 ): Promise<VectorComponent[]> => {
   if (groupComponents.length === 0) return [];
 
-  const groupComponentIds = new Set(groupComponents.map((c) => c.id));
+  // const groupComponentIds = new Set(groupComponents.map((c) => c.id));
 
   if (groupInfo.type === "service") {
     const sortedComponents = groupComponents.sort((a, b) => {

@@ -4,8 +4,14 @@ import { usePipelineStore } from "./stores/pipelineStore";
 import { parseVectorToml, generateVectorToml } from "./utils/tomlParser";
 
 function App() {
-  const { loadPipeline, exportPipeline, clearPipeline, components } =
-    usePipelineStore();
+  const {
+    loadPipeline,
+    exportPipeline,
+    clearPipeline,
+    components,
+    autoLayout,
+    setAutoLayout,
+  } = usePipelineStore();
   const [importError, setImportError] = useState<string | null>(null);
 
   const handleImportToml = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -76,6 +82,8 @@ function App() {
       onExportToml={handleExportToml}
       onLoadDemo={handleLoadDemo}
       onClearPipeline={clearPipeline}
+      autoLayout={autoLayout}
+      onAutoLayoutChange={setAutoLayout}
       hasComponents={components.length > 0}
       importError={importError}
     />

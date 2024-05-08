@@ -1,8 +1,11 @@
-import * as TOML from '@iarna/toml';
-import type { VectorPipeline, GlobalConfig, VectorGroup } from '../types/vector';
-import { arrangeComponents } from './layoutUtils';
-import { arrangeComponentsSimpleGroups } from './simpleGroupLayout';
-import { convertTomlToGraph } from './graphUtils';
+import * as TOML from "@iarna/toml";
+import type {
+  VectorPipeline,
+  GlobalConfig,
+  VectorGroup,
+} from "../types/vector";
+import { arrangeComponentsSimpleGroups } from "./simpleGroupLayout";
+import { convertTomlToGraph } from "./graphUtils";
 
 interface TomlConfig {
   data_dir?: string;
@@ -25,7 +28,9 @@ interface TomlConfig {
   [key: string]: unknown;
 }
 
-export const parseVectorToml = async (tomlContent: string): Promise<VectorPipeline> => {
+export const parseVectorToml = async (
+  tomlContent: string
+): Promise<VectorPipeline> => {
   try {
     const parsed = TOML.parse(tomlContent) as TomlConfig;
 
@@ -33,7 +38,7 @@ export const parseVectorToml = async (tomlContent: string): Promise<VectorPipeli
       data_dir: parsed.data_dir,
       api: parsed.api,
       log_schema: parsed.log_schema,
-      groups: parsed.groups,
+      groups: parsed.groups as any,
     };
 
     const groups: VectorGroup[] = [];
@@ -43,13 +48,13 @@ export const parseVectorToml = async (tomlContent: string): Promise<VectorPipeli
         groups.push({
           id: name,
           name,
-          type: config.type as 'subsystem' | 'service',
-          match_type: config.match_type,
-          match_name: config.match_name,
-          description: config.description,
+          type: config.type as "subsystem" | "service",
+          match_type: config.match_type as string,
+          match_name: config.match_name as string,
+          description: config.description as string | undefined,
           position: { x: 0, y: 0 },
           size: { width: 400, height: 300 },
-          links: config.links || [],
+          links: (config.links as any[]) || [],
         });
       });
     }
@@ -67,7 +72,17 @@ export const parseVectorToml = async (tomlContent: string): Promise<VectorPipeli
         global,
       };
     } else {
-      const arrangedComponents = await arrangeComponents(components, connections);
+      // Simple grid layout fallback when no groups
+      const GRID_SIZE = 250;
+      const cols = Math.ceil(Math.sqrt(components.length));
+      const arrangedComponents = components.map((component, index) => ({
+        ...component,
+        position: {
+          x: (index % cols) * GRID_SIZE,
+          y: Math.floor(index / cols) * GRID_SIZE,
+        },
+      }));
+
       return {
         components: arrangedComponents,
         connections,
@@ -77,7 +92,9 @@ export const parseVectorToml = async (tomlContent: string): Promise<VectorPipeli
     }
   } catch (error) {
     throw new Error(
-      `Failed to parse Vector TOML: ${error instanceof Error ? error.message : 'Unknown error'}`
+      `Failed to parse Vector TOML: ${
+        error instanceof Error ? error.message : "Unknown error"
+      }`
     );
   }
 };
@@ -93,31 +110,33 @@ export const generateVectorToml = (pipeline: VectorPipeline): string => {
     groups: {},
   };
 
-  const sources = pipeline.components.filter(c => c.type === 'source');
-  const transforms = pipeline.components.filter(c => c.type === 'transform');
-  const sinks = pipeline.components.filter(c => c.type === 'sink');
+  const sources = pipeline.components.filter((c) => c.type === "source");
+  const transforms = pipeline.components.filter((c) => c.type === "transform");
+  const sinks = pipeline.components.filter((c) => c.type === "sink");
 
-  sources.forEach(component => {
+  sources.forEach((component) => {
     tomlConfig.sources![component.name] = {
       type: component.subtype,
       ...component.config,
     };
   });
 
-  transforms.forEach(component => {
+  transforms.forEach((component) => {
     const config: Record<string, unknown> = {
       type: component.subtype,
       ...component.config,
     };
 
-    const inputConnections = pipeline.connections.filter(c => c.target === component.id);
+    const inputConnections = pipeline.connections.filter(
+      (c) => c.target === component.id
+    );
     if (inputConnections.length > 0) {
-      config.inputs = inputConnections.map(c => {
+      config.inputs = inputConnections.map((c) => {
         return c.sourceHandle ? `${c.source}.${c.sourceHandle}` : c.source;
       });
     }
 
-    if (component.subtype === 'route') {
+    if (component.subtype === "route") {
       config.route = component.config;
       delete config.inputs;
 
@@ -134,15 +153,17 @@ export const generateVectorToml = (pipeline: VectorPipeline): string => {
     tomlConfig.transforms![component.name] = config;
   });
 
-  sinks.forEach(component => {
+  sinks.forEach((component) => {
     const config: Record<string, unknown> = {
       type: component.subtype,
       ...component.config,
     };
 
-    const inputConnections = pipeline.connections.filter(c => c.target === component.id);
+    const inputConnections = pipeline.connections.filter(
+      (c) => c.target === component.id
+    );
     if (inputConnections.length > 0) {
-      config.inputs = inputConnections.map(c => {
+      config.inputs = inputConnections.map((c) => {
         return c.sourceHandle ? `${c.source}.${c.sourceHandle}` : c.source;
       });
     }
@@ -150,8 +171,8 @@ export const generateVectorToml = (pipeline: VectorPipeline): string => {
     tomlConfig.sinks![component.name] = config;
   });
 
-  pipeline.groups.forEach(group => {
-    if (group.name !== 'Global' && group.id !== 'Global') {
+  pipeline.groups.forEach((group) => {
+    if (group.name !== "Global" && group.id !== "Global") {
       const groupConfig: Record<string, unknown> = {
         type: group.type,
         match_type: group.match_type,
@@ -171,10 +192,12 @@ export const generateVectorToml = (pipeline: VectorPipeline): string => {
   });
 
   try {
-    return TOML.stringify(tomlConfig);
+    return TOML.stringify(tomlConfig as any);
   } catch (error) {
     throw new Error(
-      `Failed to generate Vector TOML: ${error instanceof Error ? error.message : 'Unknown error'}`
+      `Failed to generate Vector TOML: ${
+        error instanceof Error ? error.message : "Unknown error"
+      }`
     );
   }
 };

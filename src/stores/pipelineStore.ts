@@ -43,6 +43,7 @@ interface PipelineState {
   selectedComponent: VectorComponent | null;
   duplicateState: DuplicateState;
   contextMenuState: ContextMenuState;
+  autoLayout: boolean;
 
   setNodes: (nodes: Node[]) => void;
   setEdges: (edges: Edge[]) => void;
@@ -68,6 +69,8 @@ interface PipelineState {
   closeContextMenu: () => void;
 
   setGlobalConfig: (config: GlobalConfig) => void;
+  setAutoLayout: (enabled: boolean) => void;
+  applyAutoLayout: () => void;
 
   loadPipeline: (pipeline: VectorPipeline) => void;
   exportPipeline: () => VectorPipeline;
@@ -143,12 +146,13 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
     position: { x: 0, y: 0 },
     componentId: null,
   },
+  autoLayout: false,
 
   setNodes: (nodes) => set({ nodes }),
   setEdges: (edges) => set({ edges }),
 
   onNodesChange: (changes) => {
-    const { nodes, components } = get();
+    const { nodes, components, autoLayout } = get();
     const updatedNodes = applyNodeChanges(changes, nodes);
 
     const updatedComponents = components.map((component) => {
@@ -160,6 +164,11 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
     });
 
     set({ nodes: updatedNodes, components: updatedComponents });
+
+    // Trigger auto-layout if enabled and there were position changes
+    if (autoLayout && changes.some(change => change.type === 'position')) {
+      setTimeout(() => get().applyAutoLayout(), 100);
+    }
   },
 
   onEdgesChange: (changes) => {
@@ -168,7 +177,7 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
   },
 
   onConnect: (connection) => {
-    const { edges } = get();
+    const { edges, autoLayout } = get();
     const newEdge = {
       ...connection,
       id: `${connection.source}-${connection.target}`,
@@ -200,10 +209,15 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
       edges: updatedEdges,
       connections: [...connections, vectorConnection],
     });
+
+    // Trigger auto-layout if enabled
+    if (autoLayout) {
+      setTimeout(() => get().applyAutoLayout(), 100);
+    }
   },
 
   addComponent: (component) => {
-    const { components, nodes } = get();
+    const { components, nodes, autoLayout } = get();
     const newComponents = [...components, component];
     const newNodes = [...nodes, convertComponentToNode(component)];
 
@@ -211,6 +225,11 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
       components: newComponents,
       nodes: newNodes,
     });
+
+    // Trigger auto-layout if enabled
+    if (autoLayout) {
+      setTimeout(() => get().applyAutoLayout(), 100);
+    }
   },
 
   updateComponent: (id, updates) => {
@@ -234,7 +253,7 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
   },
 
   deleteComponent: (id) => {
-    const { components, nodes, edges, connections } = get();
+    const { components, nodes, edges, connections, autoLayout } = get();
     const filteredComponents = components.filter((c) => c.id !== id);
     const filteredNodes = nodes.filter((n) => n.id !== id);
     const filteredEdges = edges.filter(
@@ -251,6 +270,11 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
       connections: filteredConnections,
       selectedComponent: null,
     });
+
+    // Trigger auto-layout if enabled
+    if (autoLayout) {
+      setTimeout(() => get().applyAutoLayout(), 100);
+    }
   },
 
   duplicateComponent: (componentId) => {
@@ -373,6 +397,89 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
   selectComponent: (component) => set({ selectedComponent: component }),
 
   setGlobalConfig: (config) => set({ global: config }),
+
+  setAutoLayout: (enabled) => {
+    set({ autoLayout: enabled });
+    if (enabled) {
+      get().applyAutoLayout();
+    }
+  },
+
+  applyAutoLayout: async () => {
+    const { components, connections, groups } = get();
+    if (components.length === 0) return;
+
+    try {
+      // Import the layout function dynamically to avoid circular dependencies
+      const { arrangeComponentsSimpleGroups } = await import(
+        "../utils/simpleGroupLayout"
+      );
+      const { components: layoutedComponents, groups: layoutedGroups } =
+        await arrangeComponentsSimpleGroups(components, connections, groups);
+
+      // Update components with new positions
+      const updatedComponents = components.map((component) => {
+        const layouted = layoutedComponents.find((c) => c.id === component.id);
+        return layouted
+          ? { ...component, position: layouted.position }
+          : component;
+      });
+
+      // Update groups with new positions and sizes
+      const updatedGroups = groups.map((group) => {
+        const layouted = layoutedGroups.find((g) => g.id === group.id);
+        return layouted
+          ? {
+              ...group,
+              position: layouted.position || group.position,
+              size: layouted.size || group.size,
+            }
+          : group;
+      });
+
+      // Convert components to nodes with updated positions
+      const updatedNodes = updatedComponents.map(convertComponentToNode);
+      const groupedComponents = groupComponents(
+        updatedComponents,
+        updatedGroups
+      );
+
+      // Add parent-child relationships for React Flow
+      const nodesWithParents = updatedNodes.map((node) => {
+        const component = updatedComponents.find((c) => c.id === node.id);
+        if (component) {
+          const parentGroup = updatedGroups.find((group) => {
+            const components = groupedComponents[group.id];
+            return components.some((c) => c.id === component.id);
+          });
+
+          if (parentGroup) {
+            return {
+              ...node,
+              parentId: `group-${parentGroup.id}`,
+              extent: "parent" as const,
+              position: {
+                x: component.position.x - (parentGroup.position?.x || 0),
+                y: component.position.y - (parentGroup.position?.y || 0),
+              },
+            };
+          }
+        }
+        return node;
+      });
+
+      const groupNodes = updatedGroups.map(convertGroupToNode);
+      const allNodes = [...groupNodes, ...nodesWithParents];
+
+      set({
+        components: updatedComponents,
+        groups: updatedGroups,
+        nodes: allNodes,
+      });
+    } catch (error) {
+      console.error("Auto-layout failed:", error);
+    }
+  },
 
   loadPipeline: (pipeline) => {
     const componentNodes = pipeline.components.map(convertComponentToNode);
