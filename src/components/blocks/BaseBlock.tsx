@@ -1,9 +1,9 @@
-import React from "react";
-import { createPortal } from "react-dom";
-import { Handle, Position, NodeProps } from "reactflow";
-import type { VectorComponent } from "../../types/vector";
-import { usePipelineStore } from "../../stores/pipelineStore";
-import { ContextMenu, ContextMenuItem } from "../ui/ContextMenu";
+import React from 'react';
+import { createPortal } from 'react-dom';
+import { Handle, Position, NodeProps } from 'reactflow';
+import type { VectorComponent } from '../../types/vector';
+import { usePipelineStore } from '../../stores/pipelineStore';
+import { ContextMenu, ContextMenuItem } from '../ui/ContextMenu';
 
 interface BaseBlockProps extends NodeProps {
   data: {
@@ -27,7 +27,6 @@ export const BaseBlock: React.FC<BaseBlockProps> = ({ data, selected }) => {
   const { component } = data;
 
   const handleClick = () => {
-    // Close context menu if open
     closeContextMenu();
     selectComponent(component);
   };
@@ -37,7 +36,6 @@ export const BaseBlock: React.FC<BaseBlockProps> = ({ data, selected }) => {
     e.stopPropagation();
     e.nativeEvent.stopImmediatePropagation();
 
-    // Use requestAnimationFrame for better timing
     requestAnimationFrame(() => {
       openContextMenu({ x: e.clientX, y: e.clientY }, component.id);
     });
@@ -45,23 +43,23 @@ export const BaseBlock: React.FC<BaseBlockProps> = ({ data, selected }) => {
 
   const contextMenuItems: ContextMenuItem[] = [
     {
-      id: "select",
-      label: "Select",
-      icon: "👆",
+      id: 'select',
+      label: 'Select',
+      icon: '👆',
       action: () => selectComponent(component),
     },
     {
-      id: "duplicate",
-      label: "Duplicate",
-      icon: "📋",
+      id: 'duplicate',
+      label: 'Duplicate',
+      icon: '📋',
       action: () => {
         startDuplication(component.id);
       },
     },
     {
-      id: "delete",
-      label: "Remove",
-      icon: "🗑️",
+      id: 'delete',
+      label: 'Remove',
+      icon: '🗑️',
       action: () => deleteComponent(component.id),
       danger: true,
     },
@@ -69,62 +67,76 @@ export const BaseBlock: React.FC<BaseBlockProps> = ({ data, selected }) => {
 
   const getTypeColor = (type: string) => {
     switch (type) {
-      case "source":
+      case 'source':
         return {
-          className: "bg-gradient-to-r from-emerald-500 to-cyan-500",
-          fallback: "linear-gradient(45deg, #10b981, #06b6d4)",
-          shadow: "shadow-glow-green",
+          background: 'rgb(var(--vscode-source-color))',
+          borderColor: 'rgb(var(--vscode-source-color))',
+          textColor: 'rgb(var(--vscode-source-color))',
+          backgroundLight: 'rgba(var(--vscode-source-color), 0.3)',
+          backgroundBright: 'rgba(var(--vscode-source-color), 0.6)',
         };
-      case "transform":
-        return component.subtype === "route"
+      case 'transform':
+        return component.subtype === 'route'
           ? {
-              className: "bg-gradient-to-r from-violet-500 to-pink-500",
-              fallback: "linear-gradient(45deg, #8b5cf6, #ec4899)",
-              shadow: "shadow-glow-violet",
+              background: 'rgb(var(--vscode-route-color))',
+              borderColor: 'rgb(var(--vscode-route-color))',
+              textColor: 'rgb(var(--vscode-route-color))',
+              backgroundLight: 'rgba(var(--vscode-route-color), 0.3)',
+              backgroundBright: 'rgba(var(--vscode-route-color), 0.6)',
             }
           : {
-              className: "bg-gradient-to-r from-blue-500 to-purple-500",
-              fallback: "linear-gradient(45deg, #3b82f6, #8b5cf6)",
-              shadow: "shadow-glow",
+              background: 'rgb(var(--vscode-transform-color))',
+              borderColor: 'rgb(var(--vscode-transform-color))',
+              textColor: 'rgb(var(--vscode-transform-color))',
+              backgroundLight: 'rgba(var(--vscode-transform-color), 0.3)',
+              backgroundBright: 'rgba(var(--vscode-transform-color), 0.6)',
             };
-      case "sink":
+      case 'sink':
         return {
-          className: "bg-gradient-to-r from-red-500 to-orange-500",
-          fallback: "linear-gradient(45deg, #ef4444, #f97316)",
-          shadow: "shadow-glow-red",
+          background: 'rgb(var(--vscode-sink-color))',
+          borderColor: 'rgb(var(--vscode-sink-color))',
+          textColor: 'rgb(var(--vscode-sink-color))',
+          backgroundLight: 'rgba(var(--vscode-sink-color), 0.3)',
+          backgroundBright: 'rgba(var(--vscode-sink-color), 0.6)',
         };
       default:
         return {
-          className: "bg-gradient-to-r from-gray-500 to-gray-600",
-          fallback: "linear-gradient(45deg, #6b7280, #4b5563)",
-          shadow: "shadow-md",
+          background: 'var(--vscode-text-muted)',
+          borderColor: 'var(--vscode-text-muted)',
+          textColor: 'var(--vscode-text-muted)',
+          backgroundLight: 'rgba(106, 106, 106, 0.3)',
+          backgroundBright: 'rgba(106, 106, 106, 0.6)',
         };
     }
   };
 
-  const isRouteTransform =
-    component.type === "transform" && component.subtype === "route";
+  const isRouteTransform = component.type === 'transform' && component.subtype === 'route';
   const outputKeys = isRouteTransform ? Object.keys(component.config) : [];
   const typeColors = getTypeColor(component.type);
 
   return (
     <div
       className={`
-        w-[200px] h-[80px] backdrop-blur-sm border-2 rounded-xl cursor-pointer
-        ${selected ? "border-white/60 scale-105 shadow-2xl" : "border-white/30"}
-        ${typeColors.shadow} hover:shadow-2xl hover:scale-105 
-        transition-all duration-300 flex flex-col animate-fade-in
+        w-[220px] h-[60px] border cursor-pointer
+        ${selected ? 'border-focus shadow-md' : 'border-primary'}
+        hover:border-light transition-all duration-200 flex flex-col
         relative overflow-hidden group
       `}
       style={{
-        background: "rgba(255, 255, 255, 0.1)",
-        backdropFilter: "blur(10px)",
+        background: selected
+          ? `linear-gradient(135deg, ${typeColors.backgroundBright}, ${typeColors.background})`
+          : `linear-gradient(135deg, ${typeColors.backgroundLight}, ${typeColors.backgroundLight})`,
+        borderColor: selected ? typeColors.background : typeColors.borderColor,
+        borderRadius: '4px',
+        borderWidth: selected ? '3px' : '1px',
+        borderLeftWidth: '4px',
+        borderLeftColor: typeColors.background,
       }}
       onClick={handleClick}
       onContextMenu={handleRightClick}
     >
       {/* Input handles - multiple ports for components with multiple inputs */}
-      {component.type !== "source" && (
+      {component.type !== 'source' && (
         <>
           {component.inputs && component.inputs.length > 1 ? (
             component.inputs.map((input, index) => (
@@ -133,10 +145,13 @@ export const BaseBlock: React.FC<BaseBlockProps> = ({ data, selected }) => {
                 type="target"
                 position={Position.Left}
                 id={`input-${index}`}
-                className="w-2 h-2 bg-gray-400 border-white border"
+                className="w-2 h-2"
                 style={{
-                  top: 15 + index * 15,
+                  top: 15 + index * 10,
                   left: -4,
+                  background: 'var(--vscode-border-light)',
+                  border: '1px solid var(--vscode-border)',
+                  borderRadius: '2px',
                 }}
                 title={`Input: ${input}`}
               />
@@ -145,44 +160,23 @@ export const BaseBlock: React.FC<BaseBlockProps> = ({ data, selected }) => {
             <Handle
               type="target"
               position={Position.Left}
-              className="w-3 h-3 bg-gray-400 border-white border-2"
+              className="w-3 h-3"
+              style={{
+                background: 'var(--vscode-border-light)',
+                border: '1px solid var(--vscode-border)',
+                borderRadius: '2px',
+              }}
             />
           )}
         </>
       )}
 
-      {/* Shimmer overlay for hover effect */}
-      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent transform -translate-x-full group-hover:translate-x-full transition-transform duration-1000 ease-out"></div>
-
-      {/* Main content - gradient colored bar with name and type */}
-      <div
-        className="text-white px-3 py-2 flex-1 flex flex-col justify-center rounded-t-lg relative z-10 font-bold"
-        style={{
-          background: typeColors.fallback,
-          backgroundSize: "400% 400%",
-          animation: selected ? "gradient-shift 3s ease infinite" : undefined,
-          border: "none",
-        }}
-      >
-        <div
-          className="text-sm font-bold text-center leading-tight break-words"
-          style={{
-            textShadow:
-              "0 2px 4px rgba(0, 0, 0, 0.8), 0 0 8px rgba(0, 0, 0, 0.4)",
-            color: "white",
-          }}
-        >
-          {component.name || "Unnamed Component"}
+      {/* Main content */}
+      <div className="px-2 py-1 flex-1 flex flex-col justify-center">
+        <div className="text-xs font-medium text-center leading-tight break-words text-white">
+          {component.name || 'Unnamed Component'}
         </div>
-        <div
-          className="text-xs text-center mt-1 font-medium"
-          style={{
-            textShadow: "0 1px 3px rgba(0, 0, 0, 0.8)",
-            color: "rgba(255, 255, 255, 0.9)",
-          }}
-        >
-          {component.subtype}
-        </div>
+        <div className="text-xs text-center text-white opacity-75">{component.subtype}</div>
       </div>
 
       {/* Route outputs - special handling for route transforms */}
@@ -195,10 +189,13 @@ export const BaseBlock: React.FC<BaseBlockProps> = ({ data, selected }) => {
               type="source"
               position={Position.Right}
               id={key}
-              className="w-2 h-2 bg-violet-400 border-white border"
+              className="w-2 h-2"
               style={{
-                top: 20 + index * 15,
+                top: 15 + index * 10,
                 right: -4,
+                background: typeColors.background,
+                border: '1px solid var(--vscode-border)',
+                borderRadius: '2px',
               }}
             />
           ))}
@@ -207,38 +204,48 @@ export const BaseBlock: React.FC<BaseBlockProps> = ({ data, selected }) => {
             type="source"
             position={Position.Right}
             id="_unmatched"
-            className="w-2 h-2 bg-orange-400 border-white border"
+            className="w-2 h-2"
             style={{
               bottom: 5,
               right: -4,
+              background: 'var(--vscode-orange)',
+              border: '1px solid var(--vscode-border)',
+              borderRadius: '2px',
             }}
           />
         </>
       )}
 
       {/* Output handle for non-route components */}
-      {component.type !== "sink" && !isRouteTransform && (
+      {component.type !== 'sink' && !isRouteTransform && (
         <Handle
           type="source"
           position={Position.Right}
-          className="w-3 h-3 bg-gray-400 border-white border-2"
+          className="w-3 h-3"
+          style={{
+            background: typeColors.background,
+            border: '1px solid var(--vscode-border)',
+            borderRadius: '2px',
+          }}
         />
       )}
 
       {/* Special handles for transforms with reroute_dropped */}
-      {component.type === "transform" &&
-        Boolean(component.config.reroute_dropped) && (
-          <Handle
-            type="source"
-            position={Position.Right}
-            id="dropped"
-            className="w-2 h-2 bg-red-400 border-white border"
-            style={{
-              bottom: 5,
-              right: -4,
-            }}
-          />
-        )}
+      {component.type === 'transform' && Boolean(component.config.reroute_dropped) && (
+        <Handle
+          type="source"
+          position={Position.Right}
+          id="dropped"
+          className="w-2 h-2"
+          style={{
+            bottom: 5,
+            right: -4,
+            background: 'var(--vscode-red)',
+            border: '1px solid var(--vscode-border)',
+            borderRadius: '2px',
+          }}
+        />
+      )}
       {/* Context Menu - rendered via portal to avoid React Flow interference */}
       {contextMenuState.isOpen &&
         contextMenuState.componentId === component.id &&

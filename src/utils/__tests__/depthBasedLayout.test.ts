@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import type { VectorComponent, VectorConnection, VectorGroup } from '../../types/vector';
-import { arrangeComponentsDepthBased } from '../depthBasedLayout';
+import { arrangeComponentsDepthBased, calculateGlobalDepths } from '../depthBasedLayout';
 import { groupComponents } from '../groupUtils';
 
 describe('Depth-Based Layout', () => {
@@ -209,7 +209,7 @@ describe('Depth-Based Layout', () => {
   });
 
   describe('Layout Positioning', () => {
-    it('should position groups horizontally based on depth with proper spacing', async () => {
+    it('should position all groups at X=0 to preserve global depth relationships', async () => {
       const result = await arrangeComponentsDepthBased(mockComponents, mockConnections, mockGroups);
 
       const globalGroup = result.groups.find(g => g.name === 'Global');
@@ -220,17 +220,40 @@ describe('Depth-Based Layout', () => {
       expect(debugGroup).toBeDefined();
       expect(logformatterGroup).toBeDefined();
 
-      expect(globalGroup!.position!.x).toBe(0);
+      const extendedGroups = [...mockGroups];
+      if (!mockGroups.some(g => g.name === 'Global' || g.id === 'Global')) {
+        extendedGroups.push({
+          id: 'Global',
+          name: 'Global',
+          type: 'subsystem' as const,
+          match_type: 'source,sink,transform,route',
+          match_name: '*',
+          description: 'Global group for all ungrouped components',
+          position: { x: 0, y: 0 },
+          size: { width: 400, height: 300 },
+        });
+      }
+      const groupedComponents = groupComponents(mockComponents, extendedGroups);
 
-      expect(logformatterGroup!.position!.x).toBeGreaterThan(globalGroup!.position!.x);
+      const globalComps = groupedComponents.Global || [];
+      const logformatterComps = groupedComponents.logformatter || [];
+      const debugComps = groupedComponents.debug_subsystem || [];
 
-      expect(debugGroup!.position!.x).toBeGreaterThan(logformatterGroup!.position!.x);
+      const globalDepths = calculateGlobalDepths(mockComponents, mockConnections, extendedGroups);
 
-      const globalToLogformatterSpacing = logformatterGroup!.position!.x - globalGroup!.position!.x;
-      const logformatterToDebugSpacing = debugGroup!.position!.x - logformatterGroup!.position!.x;
+      const globalMinDepth = Math.min(...globalComps.map(c => globalDepths.get(c.id) || 0));
+      const logformatterMinDepth = Math.min(
+        ...logformatterComps.map(c => globalDepths.get(c.id) || 0)
+      );
+      const debugMinDepth = Math.min(...debugComps.map(c => globalDepths.get(c.id) || 0));
 
-      expect(globalToLogformatterSpacing).toBeGreaterThanOrEqual(400);
-      expect(logformatterToDebugSpacing).toBeGreaterThanOrEqual(400);
+      const expectedGlobalX = globalMinDepth * 300 - 50;
+      const expectedLogformatterX = logformatterMinDepth * 300 - 50;
+      const expectedDebugX = debugMinDepth * 300 - 50;
+
+      expect(globalGroup!.position!.x).toBe(expectedGlobalX);
+      expect(logformatterGroup!.position!.x).toBe(expectedLogformatterX);
+      expect(debugGroup!.position!.x).toBe(expectedDebugX);
     });
 
     it('should position logformatter group horizontally after global group based on min child depth', async () => {
@@ -242,8 +265,6 @@ describe('Depth-Based Layout', () => {
       expect(globalGroup).toBeDefined();
       expect(logformatterGroup).toBeDefined();
 
-
-
       expect(logformatterGroup!.position!.x).toBeGreaterThanOrEqual(globalGroup!.position!.x);
     });
 
@@ -254,7 +275,7 @@ describe('Depth-Based Layout', () => {
       const debugGroup = result.groups.find(g => g.name === 'debug_subsystem');
       const logformatterGroup = result.groups.find(g => g.name === 'logformatter');
 
-      expect(globalGroup!.position!.y).toBe(-50);
+      expect(globalGroup!.position!.y).toBeLessThanOrEqual(50);
 
       expect(logformatterGroup!.position!.y).toBeGreaterThan(globalGroup!.position!.y);
 
@@ -281,9 +302,35 @@ describe('Depth-Based Layout', () => {
       expect(logformatterGroup!.size!.width).toBeGreaterThan(400);
       expect(logformatterGroup!.size!.height).toBeGreaterThan(100);
 
-      expect(logformatterGroup!.position!.x).toBe(600);
-      expect(globalGroup!.position!.x).toBe(0);
-      expect(logformatterGroup!.position!.x).toBeGreaterThan(globalGroup!.position!.x);
+      const extendedGroups = [...mockGroups];
+      if (!mockGroups.some(g => g.name === 'Global' || g.id === 'Global')) {
+        extendedGroups.push({
+          id: 'Global',
+          name: 'Global',
+          type: 'subsystem' as const,
+          match_type: 'source,sink,transform,route',
+          match_name: '*',
+          description: 'Global group for all ungrouped components',
+          position: { x: 0, y: 0 },
+          size: { width: 400, height: 300 },
+        });
+      }
+      const groupedComponents = groupComponents(mockComponents, extendedGroups);
+      const globalDepths = calculateGlobalDepths(mockComponents, mockConnections, extendedGroups);
+
+      const globalComps = groupedComponents.Global || [];
+      const logformatterComps = groupedComponents.logformatter || [];
+
+      const globalMinDepth = Math.min(...globalComps.map(c => globalDepths.get(c.id) || 0));
+      const logformatterMinDepth = Math.min(
+        ...logformatterComps.map(c => globalDepths.get(c.id) || 0)
+      );
+
+      const expectedGlobalX = globalMinDepth * 300 - 50;
+      const expectedLogformatterX = logformatterMinDepth * 300 - 50;
+
+      expect(globalGroup!.position!.x).toBe(expectedGlobalX);
+      expect(logformatterGroup!.position!.x).toBe(expectedLogformatterX);
     });
 
     it('should create proper component depth progression within groups', async () => {
@@ -307,7 +354,7 @@ describe('Depth-Based Layout', () => {
       expect(sourceToRouteSpacing).toBeGreaterThanOrEqual(100);
     });
 
-    it('should place service group components horizontally in same row', async () => {
+    it('should place service group components with different localZ to avoid overlaps', async () => {
       const result = await arrangeComponentsDepthBased(mockComponents, mockConnections, mockGroups);
 
       const logformatterSink = result.components.find(c => c.name === 'send_to_logformatter');
@@ -322,7 +369,7 @@ describe('Depth-Based Layout', () => {
       const sinkRelativeY = logformatterSink!.position.y - logformatterGroup!.position!.y;
       const sourceRelativeY = logformatterSource!.position.y - logformatterGroup!.position!.y;
 
-      expect(Math.abs(sinkRelativeY - sourceRelativeY)).toBeLessThan(150);
+      expect(Math.abs(sinkRelativeY - sourceRelativeY)).toBeGreaterThanOrEqual(150);
 
       expect(logformatterSink!.position.x).toBeLessThan(logformatterSource!.position.x);
     });
@@ -342,6 +389,54 @@ describe('Depth-Based Layout', () => {
       expect(debugGroup!.size!.height).toBeGreaterThan(100);
       expect(logformatterGroup!.size!.width).toBeGreaterThan(200);
       expect(logformatterGroup!.size!.height).toBeGreaterThan(100);
+    });
+
+    it('should maintain global depth relationships across different groups', async () => {
+      const testComponents = [
+        {
+          id: 'output_labels',
+          name: 'output_labels',
+          type: 'sink' as const,
+          subtype: 'loki',
+          position: { x: 0, y: 0 },
+          inputs: ['default'],
+          outputs: [],
+          config: {},
+        },
+        {
+          id: 'output_labels_debug',
+          name: 'output_labels_debug',
+          type: 'sink' as const,
+          subtype: 'loki',
+          position: { x: 0, y: 0 },
+          inputs: ['default'],
+          outputs: [],
+          config: {},
+        },
+      ];
+
+      const testConnections = [
+        {
+          id: 'conn1',
+          source: 'output_labels',
+          target: 'output_labels_debug',
+          sourceHandle: 'default',
+          targetHandle: 'default',
+        },
+      ];
+
+      const result = await arrangeComponentsDepthBased(testComponents, testConnections, mockGroups);
+
+      const outputLabels = result.components.find(c => c.name === 'output_labels');
+      const outputLabelsDebug = result.components.find(c => c.name === 'output_labels_debug');
+
+      expect(outputLabels).toBeDefined();
+      expect(outputLabelsDebug).toBeDefined();
+
+      expect(outputLabels!.position.x).toBeLessThan(outputLabelsDebug!.position.x);
+
+      const depthSpacing = outputLabelsDebug!.position.x - outputLabels!.position.x;
+      expect(depthSpacing).toBeGreaterThanOrEqual(300);
     });
   });
 

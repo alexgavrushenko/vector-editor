@@ -1,13 +1,12 @@
-import React, { useState, useEffect } from "react";
-import Editor from "@monaco-editor/react";
-import { usePipelineStore } from "../../stores/pipelineStore";
-import { getComponentDefinition } from "../../data/componentDefinitions";
+import React, { useState, useEffect } from 'react';
+import Editor from '@monaco-editor/react';
+import { usePipelineStore } from '../../stores/pipelineStore';
+import { getComponentDefinition } from '../../data/componentDefinitions';
 
 export const ConfigEditor: React.FC = () => {
-  const { selectedComponent, updateComponent, getComponentGridPosition } =
-    usePipelineStore();
-  const [configText, setConfigText] = useState("");
-  const [componentName, setComponentName] = useState("");
+  const { selectedComponent, updateComponent, getComponentGridPosition } = usePipelineStore();
+  const [configText, setConfigText] = useState('');
+  const [componentName, setComponentName] = useState('');
   const [hasErrors, setHasErrors] = useState(false);
 
   useEffect(() => {
@@ -16,8 +15,8 @@ export const ConfigEditor: React.FC = () => {
       setComponentName(selectedComponent.name);
       setHasErrors(false);
     } else {
-      setConfigText("");
-      setComponentName("");
+      setConfigText('');
+      setComponentName('');
       setHasErrors(false);
     }
   }, [selectedComponent]);
@@ -49,21 +48,14 @@ export const ConfigEditor: React.FC = () => {
       <div className="h-full glassmorphism border-l border-white/20 flex items-center justify-center animate-fade-in">
         <div className="text-center text-white/80">
           <div className="text-6xl mb-4 animate-pulse-slow">⚙️</div>
-          <h3 className="text-lg font-medium mb-2 text-white">
-            No Component Selected
-          </h3>
-          <p className="text-sm">
-            Select a component to edit its configuration
-          </p>
+          <h3 className="text-lg font-medium mb-2 text-white">No Component Selected</h3>
+          <p className="text-sm">Select a component to edit its configuration</p>
         </div>
       </div>
     );
   }
 
-  const definition = getComponentDefinition(
-    selectedComponent.type,
-    selectedComponent.subtype
-  );
+  const definition = getComponentDefinition(selectedComponent.type, selectedComponent.subtype);
 
   return (
     <div className="h-full glassmorphism border-l border-white/20 flex flex-col animate-fade-in">
@@ -72,7 +64,7 @@ export const ConfigEditor: React.FC = () => {
         <div className="flex items-center mb-3">
           <div
             className="w-4 h-4 rounded-full mr-3"
-            style={{ backgroundColor: definition?.color || "#6b7280" }}
+            style={{ backgroundColor: definition?.color || '#6b7280' }}
           />
           <div>
             <h3 className="text-lg font-semibold text-white">
@@ -84,10 +76,7 @@ export const ConfigEditor: React.FC = () => {
 
         {/* Component Name */}
         <div>
-          <label
-            htmlFor="component-name"
-            className="block text-sm font-medium text-white mb-1"
-          >
+          <label htmlFor="component-name" className="block text-sm font-medium text-white mb-1">
             Component Name
           </label>
           <input
@@ -129,12 +118,12 @@ export const ConfigEditor: React.FC = () => {
             onChange={handleConfigChange}
             options={{
               minimap: { enabled: false },
-              lineNumbers: "on",
+              lineNumbers: 'on',
               roundedSelection: false,
               scrollBeyondLastLine: false,
               automaticLayout: true,
               fontSize: 12,
-              wordWrap: "on",
+              wordWrap: 'on',
               tabSize: 2,
             }}
             theme="vs-dark"
@@ -149,19 +138,17 @@ export const ConfigEditor: React.FC = () => {
             <strong>ID:</strong> {selectedComponent.id}
           </div>
           <div>
-            <strong>Type:</strong> {selectedComponent.type}/
-            {selectedComponent.subtype}
+            <strong>Type:</strong> {selectedComponent.type}/{selectedComponent.subtype}
           </div>
           <div>
             <strong>Position:</strong> N/A
           </div>
           <div>
-            <strong>Coordinates:</strong> X {selectedComponent.position.x}, Y{" "}
+            <strong>Coordinates:</strong> X {selectedComponent.position.x}, Y{' '}
             {selectedComponent.position.y}
           </div>
           <div>
-            <strong>Grid:</strong> Col{" "}
-            {getComponentGridPosition(selectedComponent.id).col}, Row{" "}
+            <strong>Grid:</strong> Col {getComponentGridPosition(selectedComponent.id).col}, Row{' '}
             {getComponentGridPosition(selectedComponent.id).row}
           </div>
           {selectedComponent.inputs.length > 0 && (
@@ -169,12 +156,11 @@ export const ConfigEditor: React.FC = () => {
               <strong>Inputs:</strong> {selectedComponent.inputs.length}
             </div>
           )}
-          {selectedComponent.outputs &&
-            selectedComponent.outputs.length > 0 && (
-              <div>
-                <strong>Outputs:</strong> {selectedComponent.outputs.length}
-              </div>
-            )}
+          {selectedComponent.outputs && selectedComponent.outputs.length > 0 && (
+            <div>
+              <strong>Outputs:</strong> {selectedComponent.outputs.length}
+            </div>
+          )}
         </div>
       </div>
     </div>

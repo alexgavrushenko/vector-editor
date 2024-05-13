@@ -6,75 +6,74 @@
 @tailwind utilities;
 
 :root {
-  font-family: "Inter", system-ui, Avenir, Helvetica, Arial, sans-serif;
+  font-family: "Consolas", "SF Mono", Monaco, Inconsolata, "Roboto Mono", "Source Code Pro", monospace;
 
-  /* shadcn/ui CSS Variables */
-  --background: 222.2 84% 4.9%;
-  --foreground: 210 40% 98%;
-  --card: 222.2 84% 4.9%;
-  --card-foreground: 210 40% 98%;
-  --popover: 222.2 84% 4.9%;
-  --popover-foreground: 210 40% 98%;
-  --primary: 210 40% 98%;
-  --primary-foreground: 222.2 84% 4.9%;
-  --secondary: 217.2 32.6% 17.5%;
-  --secondary-foreground: 210 40% 98%;
-  --muted: 217.2 32.6% 17.5%;
-  --muted-foreground: 215 20.2% 65.1%;
-  --accent: 217.2 32.6% 17.5%;
-  --accent-foreground: 210 40% 98%;
-  --destructive: 0 62.8% 30.6%;
-  --destructive-foreground: 210 40% 98%;
-  --border: 217.2 32.6% 17.5%;
-  --input: 217.2 32.6% 17.5%;
-  --ring: 212.7 26.8% 83.9%;
-  --radius: 0.5rem;
-
-  /* Dark Theme Color System */
-  --primary-900: #0f172a;
-  --primary-800: #1e293b;
-  --primary-700: #334155;
-  --primary-600: #475569;
-  --primary-500: #64748b;
-  --primary-400: #94a3b8;
-  --primary-300: #cbd5e1;
-  --primary-200: #e2e8f0;
-  --primary-100: #f1f5f9;
-
-  /* Accent Colors */
-  --accent-blue: #3b82f6;
-  --accent-purple: #8b5cf6;
-  --accent-emerald: #10b981;
-  --accent-orange: #f97316;
-  --accent-red: #ef4444;
-  --accent-yellow: #eab308;
-
-  /* Semantic Colors */
-  --success: #22c55e;
-  --warning: #f59e0b;
-  --error: #dc2626;
-  --info: #06b6d4;
-
-  /* UI Element Colors */
-  --surface-primary: rgba(15, 23, 42, 0.95);
-  --surface-secondary: rgba(30, 41, 59, 0.9);
-  --surface-tertiary: rgba(51, 65, 85, 0.8);
-  --surface-elevated: rgba(71, 85, 105, 0.6);
-
-  --border-primary: rgba(148, 163, 184, 0.2);
-  --border-secondary: rgba(148, 163, 184, 0.15);
-  --border-hover: rgba(148, 163, 184, 0.3);
-
-  --text-primary: #f8fafc;
-  --text-secondary: #e2e8f0;
-  --text-tertiary: #cbd5e1;
-  --text-muted: #94a3b8;
-  --text-disabled: #64748b;
-
-  /* Glassmorphism improved */
-  --glassmorphism-bg: var(--surface-secondary);
-  --glassmorphism-border: var(--border-primary);
-  --glassmorphism-backdrop-blur: 12px;
+  /* VSCode Dark Theme Color Palette */
+  --vscode-bg: #1e1e1e;
+  --vscode-bg-secondary: #2d2d30;
+  --vscode-bg-tertiary: #252526;
+  --vscode-sidebar: #252526;
+  --vscode-panel: #1e1e1e;
+  --vscode-titlebar: #3c3c3c;
+  --vscode-statusbar: #007acc;
+  --vscode-activitybar: #2c2c2c;
+  
+  /* VSCode Text Colors */
+  --vscode-text-primary: #cccccc;
+  --vscode-text-secondary: #969696;
+  --vscode-text-muted: #6a6a6a;
+  --vscode-text-disabled: #4d4d4d;
+  --vscode-text-white: #ffffff;
+  
+  /* VSCode Border Colors */
+  --vscode-border: #3e3e3e;
+  --vscode-border-light: #464647;
+  --vscode-border-focus: #007acc;
+  --vscode-border-subtle: #2d2d30;
+  
+  /* VSCode Accent Colors */
+  --vscode-blue: #007acc;
+  --vscode-blue-light: #00a2d8;
+  --vscode-green: #14ce47;
+  --vscode-orange: #ff9500;
+  --vscode-red: #f85149;
+  --vscode-purple: #bc89f0;
+  --vscode-yellow: #ffcc00;
+  
+  /* VSCode Interactive Colors */
+  --vscode-button-bg: #0e639c;
+  --vscode-button-bg-hover: #1177bb;
+  --vscode-button-secondary: #3c3c3c;
+  --vscode-button-secondary-hover: #464647;
+  --vscode-input-bg: #1e1e1e;
+  --vscode-input-border: #3c3c3c;
+  --vscode-dropdown-bg: #3c3c3c;
+  --vscode-list-hover: #2a2d2e;
+  --vscode-list-active: #094771;
+  
+  /* VSCode Component Type Colors */
+  --vscode-source-color: 76, 175, 80;
+  --vscode-transform-color: 255, 152, 0;
+  --vscode-sink-color: 33, 150, 243;
+  --vscode-route-color: 156, 39, 176;
+  
+  /* shadcn/ui compatibility */
+  --background: 30 30 30;
+  --foreground: 204 204 204;
+  --card: 37 37 38;
+  --card-foreground: 204 204 204;
+  --primary: 0 122 204;
+  --primary-foreground: 255 255 255;
+  --secondary: 60 60 60;
+  --secondary-foreground: 204 204 204;
+  --muted: 45 45 48;
+  --muted-foreground: 150 150 150;
+  --accent: 45 45 48;
+  --accent-foreground: 204 204 204;
+  --border: 62 62 62;
+  --input: 62 62 62;
+  --ring: 0 122 204;
+  --radius: 0.25rem;
 }
 
 * {
@@ -84,8 +83,8 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  background-attachment: fixed;
+  background: var(--vscode-bg);
+  color: var(--vscode-text-primary);
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   overflow-x: hidden;
 }
@@ -95,124 +94,172 @@ body {
   width: 100vw;
 }
 
-/* Glassmorphism utility classes */
-.glassmorphism {
-  background: var(--glassmorphism-bg);
-  backdrop-filter: blur(var(--glassmorphism-backdrop-blur));
-  -webkit-backdrop-filter: blur(var(--glassmorphism-backdrop-blur));
-  border: 1px solid var(--glassmorphism-border);
-  box-shadow: 0 8px 32px 0 rgba(15, 23, 42, 0.6);
+/* VSCode Theme utility classes */
+.vscode-bg {
+  background: var(--vscode-bg);
 }
 
-/* UI Surface Classes */
+.vscode-bg-secondary {
+  background: var(--vscode-bg-secondary);
+}
+
+.vscode-bg-tertiary {
+  background: var(--vscode-bg-tertiary);
+}
+
+.vscode-sidebar {
+  background: var(--vscode-sidebar);
+}
+
+.vscode-panel {
+  background: var(--vscode-panel);
+}
+
+.vscode-titlebar {
+  background: var(--vscode-titlebar);
+}
+
+/* UI Surface Classes - VSCode styled */
 .surface-primary {
-  background: var(--surface-primary);
-  color: var(--text-primary);
+  background: var(--vscode-bg);
+  color: var(--vscode-text-primary);
 }
 
 .surface-secondary {
-  background: var(--surface-secondary);
-  color: var(--text-secondary);
+  background: var(--vscode-bg-secondary);
+  color: var(--vscode-text-primary);
 }
 
 .surface-tertiary {
-  background: var(--surface-tertiary);
-  color: var(--text-tertiary);
+  background: var(--vscode-bg-tertiary);
+  color: var(--vscode-text-primary);
 }
 
 .surface-elevated {
-  background: var(--surface-elevated);
-  color: var(--text-secondary);
+  background: var(--vscode-sidebar);
+  color: var(--vscode-text-primary);
 }
 
-/* Border utilities */
+/* Border utilities - VSCode styled */
 .border-primary {
-  border-color: var(--border-primary);
+  border-color: var(--vscode-border);
 }
 
 .border-secondary {
-  border-color: var(--border-secondary);
+  border-color: var(--vscode-border-subtle);
 }
 
 .border-hover {
-  border-color: var(--border-hover);
+  border-color: var(--vscode-border-light);
 }
 
-/* Text color utilities */
+.border-focus {
+  border-color: var(--vscode-border-focus);
+}
+
+/* Text color utilities - VSCode styled */
 .text-primary {
-  color: var(--text-primary);
+  color: var(--vscode-text-primary);
 }
 
 .text-secondary {
-  color: var(--text-secondary);
+  color: var(--vscode-text-secondary);
 }
 
 .text-tertiary {
-  color: var(--text-tertiary);
+  color: var(--vscode-text-muted);
 }
 
 .text-muted {
-  color: var(--text-muted);
+  color: var(--vscode-text-muted);
 }
 
 .text-disabled {
-  color: var(--text-disabled);
+  color: var(--vscode-text-disabled);
 }
 
-/* Hover state utilities */
+.text-white {
+  color: var(--vscode-text-white);
+}
+
+/* Hover state utilities - VSCode styled */
 .hover\:surface-primary:hover {
-  background: var(--surface-primary);
+  background: var(--vscode-list-hover);
 }
 
 .hover\:surface-secondary:hover {
-  background: var(--surface-secondary);
+  background: var(--vscode-bg-tertiary);
 }
 
 .hover\:surface-tertiary:hover {
-  background: var(--surface-tertiary);
+  background: var(--vscode-bg-secondary);
 }
 
 .hover\:surface-elevated:hover {
-  background: var(--surface-elevated);
+  background: var(--vscode-list-hover);
 }
 
 .hover\:text-primary:hover {
-  color: var(--text-primary);
+  color: var(--vscode-text-white);
 }
 
 .hover\:text-secondary:hover {
-  color: var(--text-secondary);
+  color: var(--vscode-text-primary);
 }
 
 .hover\:text-tertiary:hover {
-  color: var(--text-tertiary);
+  color: var(--vscode-text-primary);
 }
 
 .hover\:border-hover:hover {
-  border-color: var(--border-hover);
+  border-color: var(--vscode-border-light);
 }
 
-/* Enhanced scrollbar styling */
+/* VSCode Button Styles */
+.vscode-button {
+  background: var(--vscode-button-bg);
+  color: var(--vscode-text-white);
+  border: 1px solid var(--vscode-button-bg);
+  transition: all 0.2s ease;
+}
+
+.vscode-button:hover {
+  background: var(--vscode-button-bg-hover);
+  border-color: var(--vscode-button-bg-hover);
+}
+
+.vscode-button-secondary {
+  background: var(--vscode-button-secondary);
+  color: var(--vscode-text-primary);
+  border: 1px solid var(--vscode-border);
+}
+
+.vscode-button-secondary:hover {
+  background: var(--vscode-button-secondary-hover);
+  border-color: var(--vscode-border-light);
+}
+
+/* VSCode scrollbar styling */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 10px;
+  height: 10px;
 }
 
 ::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 8px;
+  background: var(--vscode-bg);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.3);
-  border-radius: 8px;
-  border: 2px solid transparent;
-  background-clip: content-box;
+  background: var(--vscode-border);
+  border-radius: 0;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.5);
-  background-clip: content-box;
+  background: var(--vscode-border-light);
+}
+
+::-webkit-scrollbar-corner {
+  background: var(--vscode-bg);
 }
 
 /* Animation utilities */
@@ -257,24 +304,56 @@ body {
   border-radius: 0.375rem;
 }
 
-/* Custom React Flow styles */
+/* Custom React Flow styles - VSCode themed */
 .react-flow__handle {
   transition: all 0.2s ease;
 }
 
 .react-flow__handle:hover {
-  transform: scale(1.2);
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.3);
+  transform: scale(1.1);
+  box-shadow: 0 0 0 2px var(--vscode-border-focus);
 }
 
 .react-flow__edge-path {
   stroke-width: 2;
-  transition: all 0.3s ease;
+  transition: all 0.2s ease;
 }
 
 .react-flow__edge:hover .react-flow__edge-path {
   stroke-width: 3;
-  filter: drop-shadow(0 0 8px rgba(59, 130, 246, 0.6));
+}
+
+.react-flow__edge.selected .react-flow__edge-path {
+  stroke-width: 3;
+}
+
+/* React Flow Controls */
+.react-flow__controls {
+  box-shadow: none;
+}
+
+.react-flow__controls-button {
+  background: var(--vscode-button-secondary) !important;
+  border: 1px solid var(--vscode-border) !important;
+  border-radius: 2px !important;
+  color: var(--vscode-text-primary) !important;
+  fill: var(--vscode-text-primary) !important;
+}
+
+.react-flow__controls-button:hover {
+  background: var(--vscode-button-secondary-hover) !important;
+  border-color: var(--vscode-border-light) !important;
+}
+
+/* React Flow MiniMap */
+.react-flow__minimap {
+  background: var(--vscode-bg-secondary) !important;
+  border: 1px solid var(--vscode-border) !important;
+}
+
+.react-flow__minimap-mask {
+  fill: var(--vscode-list-active);
+  opacity: 0.3;
 }
 
 /* Enhanced button styles */

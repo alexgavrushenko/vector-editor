@@ -1,9 +1,5 @@
-import type {
-  VectorComponent,
-  VectorConnection,
-  VectorGroup,
-} from "../types/vector";
-import { arrangeComponentsDepthBased } from "./depthBasedLayout";
+import type { VectorComponent, VectorConnection, VectorGroup } from '../types/vector';
+import { arrangeComponentsDepthBased } from './depthBasedLayout';
 
 /**
  * Simple external algorithm fallback - grid layout
@@ -30,19 +26,12 @@ export const arrangeComponentsSimpleGroups = async (
   groups: VectorGroup[]
 ): Promise<{ components: VectorComponent[]; groups: VectorGroup[] }> => {
   try {
-    const result = await arrangeComponentsDepthBased(
-      components,
-      connections,
-      groups
-    );
+    const result = await arrangeComponentsDepthBased(components, connections, groups);
     return result;
   } catch (error) {
-    // Fallback to simple grid layout if depth-based fails
     const layoutedComponents = simpleGridLayout(components);
 
-    const { groupComponents, calculateGroupBounds } = await import(
-      "./groupUtils"
-    );
+    const { groupComponents, calculateGroupBounds } = await import('./groupUtils');
     const groupedComponents = groupComponents(layoutedComponents, groups);
     const layoutedGroups: VectorGroup[] = [];
 

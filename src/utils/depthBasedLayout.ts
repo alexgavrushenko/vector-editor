@@ -1,9 +1,5 @@
-import type {
-  VectorComponent,
-  VectorConnection,
-  VectorGroup,
-} from "../types/vector";
-import { groupComponents } from "./groupUtils";
+import type { VectorComponent, VectorConnection, VectorGroup } from '../types/vector';
+import { groupComponents } from './groupUtils';
 
 /**
  * Calculate global depths first for cross-group relationships
@@ -24,8 +20,8 @@ export const calculateGlobalDepths = (
           id: `group-link-${link.from}-${link.to}`,
           source: link.from,
           target: link.to,
-          sourceHandle: "output",
-          targetHandle: "input",
+          sourceHandle: 'output',
+          targetHandle: 'input',
         });
       }
     }
@@ -33,11 +29,12 @@ export const calculateGlobalDepths = (
 
   const allConnections = [...connections, ...groupLinkConnections];
 
+  const componentIds = new Set(components.map(c => c.id));
   const sources = components.filter(
-    (comp) => !allConnections.some((conn) => conn.target === comp.id)
+    comp => !allConnections.some(conn => conn.target === comp.id && componentIds.has(conn.source))
   );
 
-  const queue: { id: string; depth: number }[] = sources.map((s) => ({
+  const queue: { id: string; depth: number }[] = sources.map(s => ({
     id: s.id,
     depth: 0,
   }));
@@ -55,9 +52,7 @@ export const calculateGlobalDepths = (
     visited.add(id);
     globalDepths.set(id, newDepth);
 
-    const outputConnections = allConnections.filter(
-      (conn) => conn.source === id
-    );
+    const outputConnections = allConnections.filter(conn => conn.source === id);
     for (const conn of outputConnections) {
       const targetCurrentDepth = globalDepths.get(conn.target) || 0;
       const targetNewDepth = newDepth + 1;
@@ -68,7 +63,7 @@ export const calculateGlobalDepths = (
     }
   }
 
-  components.forEach((comp) => {
+  components.forEach(comp => {
     if (!globalDepths.has(comp.id)) {
       globalDepths.set(comp.id, 0);
     }
@@ -93,20 +88,18 @@ export const calculateGroupDepths = (
     const groupComps = groupedComponents[group.id] || [];
     if (groupComps.length === 0) continue;
 
-    const groupComponentIds = new Set(groupComps.map((c) => c.id));
+    const groupComponentIds = new Set(groupComps.map(c => c.id));
     const externalInputs = connections.filter(
-      (conn) =>
-        !groupComponentIds.has(conn.source) &&
-        groupComponentIds.has(conn.target)
+      conn => !groupComponentIds.has(conn.source) && groupComponentIds.has(conn.target)
     );
 
     let hasExternalPipelineLinks = false;
     if (group.links) {
       for (const link of group.links) {
-        if (link.type === "external pipeline") {
+        if (link.type === 'external pipeline') {
           hasExternalPipelineLinks = true;
 
-          const toComponent = groupComps.find((c) => c.id === link.to);
+          const toComponent = groupComps.find(c => c.id === link.to);
           if (toComponent) {
           }
         }
@@ -119,15 +112,13 @@ export const calculateGroupDepths = (
       let minExternalDepth = 0;
 
       if (externalInputs.length > 0) {
-        const externalSourceDepths = externalInputs.map(
-          (conn) => globalDepths.get(conn.source) || 0
-        );
+        const externalSourceDepths = externalInputs.map(conn => globalDepths.get(conn.source) || 0);
         minExternalDepth = Math.min(...externalSourceDepths);
       }
 
       if (group.links) {
         for (const link of group.links) {
-          if (link.type === "external pipeline") {
+          if (link.type === 'external pipeline') {
             const fromDepth = globalDepths.get(link.from) || 0;
             minExternalDepth = Math.max(minExternalDepth, fromDepth);
           }
@@ -158,59 +149,43 @@ export const calculateLocalDepths = (
     const groupComps = groupedComponents[group.id] || [];
     if (groupComps.length === 0) continue;
 
-    const groupComponentIds = new Set(groupComps.map((c) => c.id));
+    const groupComponentIds = new Set(groupComps.map(c => c.id));
     const internalConnections = connections.filter(
-      (conn) =>
-        groupComponentIds.has(conn.source) && groupComponentIds.has(conn.target)
+      conn => groupComponentIds.has(conn.source) && groupComponentIds.has(conn.target)
     );
 
     const groupInternalLinks: VectorConnection[] = [];
     if (group.links) {
       for (const link of group.links) {
-        if (
-          groupComponentIds.has(link.from) &&
-          groupComponentIds.has(link.to) &&
-          link.type !== "external pipeline"
-        ) {
+        if (groupComponentIds.has(link.from) && groupComponentIds.has(link.to)) {
           groupInternalLinks.push({
             id: `group-link-${link.from}-${link.to}`,
             source: link.from,
             target: link.to,
-            sourceHandle: "output",
-            targetHandle: "input",
+            sourceHandle: 'output',
+            targetHandle: 'input',
           });
-        } else if (link.type === "external pipeline") {
         }
       }
     }
 
-    const allInternalConnections = [
-      ...internalConnections,
-      ...groupInternalLinks,
-    ];
+    const allInternalConnections = [...internalConnections, ...groupInternalLinks];
 
-    // Also consider external inputs to adjust local depths
     const externalInputs = connections.filter(
-      (conn) =>
-        !groupComponentIds.has(conn.source) &&
-        groupComponentIds.has(conn.target)
+      conn => !groupComponentIds.has(conn.source) && groupComponentIds.has(conn.target)
     );
 
     const groupSources = groupComps.filter(
-      (comp) => !allInternalConnections.some((conn) => conn.target === comp.id)
+      comp => !allInternalConnections.some(conn => conn.target === comp.id)
     );
 
     const visited = new Set<string>();
-    const queue: { id: string; depth: number }[] = groupSources.map((s) => ({
+    const queue: { id: string; depth: number }[] = groupSources.map(s => ({
       id: s.id,
       depth: 0,
     }));
 
-    // For components with external inputs, ensure they get positioned after any internal sources
-    // This prevents external inputs from being positioned too early in the pipeline
-    const componentsWithExternalInputs = new Set(
-      externalInputs.map((c) => c.target)
-    );
+    const componentsWithExternalInputs = new Set(externalInputs.map(c => c.target));
 
     while (queue.length > 0) {
       const { id, depth } = queue.shift()!;
@@ -225,9 +200,7 @@ export const calculateLocalDepths = (
       visited.add(id);
       localDepths.set(id, newDepth);
 
-      const internalOutputs = allInternalConnections.filter(
-        (conn) => conn.source === id
-      );
+      const internalOutputs = allInternalConnections.filter(conn => conn.source === id);
       for (const conn of internalOutputs) {
         const targetCurrentDepth = localDepths.get(conn.target) || 0;
         const targetNewDepth = newDepth + 1;
@@ -238,25 +211,20 @@ export const calculateLocalDepths = (
       }
     }
 
-    groupComps.forEach((comp) => {
+    groupComps.forEach(comp => {
       if (!localDepths.has(comp.id)) {
         localDepths.set(comp.id, 0);
       }
 
-      // For components with external inputs, adjust their local depth to ensure proper ordering
       if (componentsWithExternalInputs.has(comp.id)) {
         const currentLocalDepth = localDepths.get(comp.id) || 0;
-        // Find the maximum local depth of internal predecessors and add 1
         const internalPredecessors = allInternalConnections
-          .filter((conn) => conn.target === comp.id)
-          .map((conn) => localDepths.get(conn.source) || 0);
+          .filter(conn => conn.target === comp.id)
+          .map(conn => localDepths.get(conn.source) || 0);
 
         if (internalPredecessors.length > 0) {
           const maxPredecessorDepth = Math.max(...internalPredecessors);
-          const adjustedDepth = Math.max(
-            currentLocalDepth,
-            maxPredecessorDepth + 1
-          );
+          const adjustedDepth = Math.max(currentLocalDepth, maxPredecessorDepth + 1);
           localDepths.set(comp.id, adjustedDepth);
         }
       }
@@ -270,9 +238,9 @@ export const calculateLocalDepths = (
  * Calculate z-index for vertical positioning within groups
  * New rule: if multiple components have same local depth within group, increment z
  */
-const calculateZ = (
+export const calculateZ = (
   components: VectorComponent[],
-  _connections: VectorConnection[],
+  connections: VectorConnection[],
   localDepths: Map<string, number>,
   groups: VectorGroup[],
   groupedComponents: { [groupId: string]: VectorComponent[] }
@@ -283,62 +251,319 @@ const calculateZ = (
     const groupComps = groupedComponents[group.id] || [];
     if (groupComps.length === 0) continue;
 
-    const depthGroups = new Map<number, VectorComponent[]>();
-    groupComps.forEach((comp) => {
-      const localDepth = localDepths.get(comp.id) || 0;
-      if (!depthGroups.has(localDepth)) {
-        depthGroups.set(localDepth, []);
-      }
-      depthGroups.get(localDepth)!.push(comp);
+    const groupComponentIds = new Set(groupComps.map(c => c.id));
+
+    const externalInputCounts = new Map<string, number>();
+    groupComps.forEach(comp => {
+      const externalInputs = connections.filter(
+        conn => conn.target === comp.id && !groupComponentIds.has(conn.source)
+      );
+      externalInputCounts.set(comp.id, externalInputs.length);
     });
 
-    if (group.type === "service") {
-      groupComps.forEach((comp) => {
-        zValues.set(comp.id, 0);
+    if (group.type === 'service') {
+      const serviceDepthGroups = new Map<number, VectorComponent[]>();
+      groupComps.forEach(comp => {
+        const depth = localDepths.get(comp.id) || 0;
+        if (!serviceDepthGroups.has(depth)) {
+          serviceDepthGroups.set(depth, []);
+        }
+        serviceDepthGroups.get(depth)!.push(comp);
+      });
+
+      const sortedServiceDepths = Array.from(serviceDepthGroups.keys()).sort((a, b) => a - b);
+
+      sortedServiceDepths.forEach(currentDepth => {
+        const componentsAtDepth = serviceDepthGroups.get(currentDepth)!;
+
+        const sortedComponents = componentsAtDepth.sort((a, b) => {
+          const aExternalInputs = externalInputCounts.get(a.id) || 0;
+          const bExternalInputs = externalInputCounts.get(b.id) || 0;
+          if (aExternalInputs !== bExternalInputs) {
+            return aExternalInputs - bExternalInputs;
+          }
+          return a.name.localeCompare(b.name);
+        });
+
+        const usedServiceLocalZ = new Set<number>();
+
+        sortedComponents.forEach(comp => {
+          const externalInputs = externalInputCounts.get(comp.id) || 0;
+          const totalInputs = comp.inputs?.length || 0;
+          const internalInputs = totalInputs - externalInputs;
+
+          let baseLocalZ: number;
+          if (externalInputs > 0 && internalInputs > 0) {
+            baseLocalZ = 1; // Both external and internal inputs
+          } else {
+            baseLocalZ = 0; // Only external inputs, only internal inputs, or no inputs
+          }
+
+          let assignedLocalZ = baseLocalZ;
+          while (usedServiceLocalZ.has(assignedLocalZ)) {
+            assignedLocalZ++;
+          }
+
+          usedServiceLocalZ.add(assignedLocalZ);
+          zValues.set(comp.id, assignedLocalZ);
+        });
       });
     } else {
-      depthGroups.forEach((comps, _depth) => {
-        if (comps.length === 1) {
-          zValues.set(comps[0].id, 0);
-        } else {
-          const sortedComps = comps.sort((a, b) =>
-            a.name.localeCompare(b.name)
-          );
-          sortedComps.forEach((comp, index) => {
-            zValues.set(comp.id, index);
-          });
+      const depthGroups = new Map<number, VectorComponent[]>();
+      groupComps.forEach(comp => {
+        const depth = localDepths.get(comp.id) || 0;
+        if (!depthGroups.has(depth)) {
+          depthGroups.set(depth, []);
         }
+        depthGroups.get(depth)!.push(comp);
+      });
+
+      const sortedDepths = Array.from(depthGroups.keys()).sort((a, b) => a - b);
+
+      sortedDepths.forEach((currentDepth, depthIndex) => {
+        const componentsAtDepth = depthGroups.get(currentDepth)!;
+
+        const sortedComponents = componentsAtDepth.sort((a, b) => {
+          const aExternalInputs = externalInputCounts.get(a.id) || 0;
+          const bExternalInputs = externalInputCounts.get(b.id) || 0;
+          if (aExternalInputs !== bExternalInputs) {
+            return aExternalInputs - bExternalInputs; // ASC by external inputs
+          }
+          return a.name.localeCompare(b.name); // Secondary sort by name
+        });
+
+        let localZ = 0;
+
+        if (depthIndex > 0) {
+          if (sortedComponents.length === 1) {
+            const singleComp = sortedComponents[0];
+            const totalInputs = singleComp.inputs?.length || 0;
+            const externalInputs = externalInputCounts.get(singleComp.id) || 0;
+
+            if (totalInputs === 1 && externalInputs === 0) {
+              const internalConnections = connections.filter(
+                conn => groupComponentIds.has(conn.source) && conn.target === singleComp.id
+              );
+
+              if (internalConnections.length === 1) {
+                const sourceId = internalConnections[0].source;
+                const sourceZ = zValues.get(sourceId);
+                if (sourceZ !== undefined) {
+                  localZ = sourceZ;
+                } else {
+                  localZ = 0; // No external inputs, so start from 0
+                }
+              } else {
+                localZ = 0; // No external inputs, so start from 0
+              }
+            } else {
+              const totalInputs = singleComp.inputs?.length || 0;
+              const internalInputs = totalInputs - externalInputs;
+              localZ = externalInputs > 0 && internalInputs > 0 ? 1 : 0;
+            }
+          } else {
+            const firstComponent = sortedComponents[0];
+            const firstExternalInputs = externalInputCounts.get(firstComponent.id) || 0;
+            const firstTotalInputs = firstComponent.inputs?.length || 0;
+            const firstInternalInputs = firstTotalInputs - firstExternalInputs;
+            localZ = firstExternalInputs > 0 && firstInternalInputs > 0 ? 1 : 0;
+          }
+        } else {
+          const firstComponent = sortedComponents[0];
+          const firstExternalInputs = externalInputCounts.get(firstComponent.id) || 0;
+          const firstTotalInputs = firstComponent.inputs?.length || 0;
+          const firstInternalInputs = firstTotalInputs - firstExternalInputs;
+          localZ = firstExternalInputs > 0 && firstInternalInputs > 0 ? 1 : 0;
+        }
+
+        const usedLocalZAtThisDepth = new Set<number>();
+
+        sortedComponents.forEach((comp, index) => {
+          let assignedLocalZ: number;
+
+          const totalInputs = comp.inputs?.length || 0;
+          const externalInputs = externalInputCounts.get(comp.id) || 0;
+
+          if (totalInputs === 1 && externalInputs === 0) {
+            const internalConnections = connections.filter(
+              conn => groupComponentIds.has(conn.source) && conn.target === comp.id
+            );
+
+            if (internalConnections.length === 1) {
+              const sourceId = internalConnections[0].source;
+              const sourceZ = zValues.get(sourceId);
+              if (sourceZ !== undefined) {
+                let candidateLocalZ = sourceZ;
+
+                while (usedLocalZAtThisDepth.has(candidateLocalZ)) {
+                  candidateLocalZ++;
+                }
+
+                assignedLocalZ = candidateLocalZ;
+                zValues.set(comp.id, assignedLocalZ);
+                usedLocalZAtThisDepth.add(assignedLocalZ);
+                return; // Skip the default assignment
+              }
+            }
+          }
+
+          if (index === 0) {
+            assignedLocalZ = localZ;
+            while (usedLocalZAtThisDepth.has(assignedLocalZ)) {
+              assignedLocalZ++;
+            }
+            localZ = assignedLocalZ; // Update localZ for subsequent components
+          } else {
+            localZ++;
+            while (usedLocalZAtThisDepth.has(localZ)) {
+              localZ++;
+            }
+            assignedLocalZ = localZ;
+          }
+
+          zValues.set(comp.id, assignedLocalZ);
+          usedLocalZAtThisDepth.add(assignedLocalZ);
+        });
       });
     }
   }
 
   const ungroupedComponents = components.filter(
-    (component) =>
-      !groups.some((group) => {
+    component =>
+      !groups.some(group => {
         const groupComps = groupedComponents[group.id];
-        return groupComps && groupComps.some((c) => c.id === component.id);
+        return groupComps && groupComps.some(c => c.id === component.id);
       })
   );
 
   if (ungroupedComponents.length > 0) {
-    const depthGroups = new Map<number, VectorComponent[]>();
-    ungroupedComponents.forEach((comp) => {
-      const localDepth = localDepths.get(comp.id) || 0;
-      if (!depthGroups.has(localDepth)) {
-        depthGroups.set(localDepth, []);
-      }
-      depthGroups.get(localDepth)!.push(comp);
+    const externalInputCounts = new Map<string, number>();
+    ungroupedComponents.forEach(comp => {
+      const externalInputs = connections.filter(
+        conn =>
+          conn.target === comp.id &&
+          groups.some(group => groupedComponents[group.id]?.some(c => c.id === conn.source))
+      );
+      externalInputCounts.set(comp.id, externalInputs.length);
     });
 
-    depthGroups.forEach((comps) => {
-      if (comps.length === 1) {
-        zValues.set(comps[0].id, 0);
-      } else {
-        const sortedComps = comps.sort((a, b) => a.name.localeCompare(b.name));
-        sortedComps.forEach((comp, index) => {
-          zValues.set(comp.id, index);
-        });
+    const depthGroups = new Map<number, VectorComponent[]>();
+    ungroupedComponents.forEach(comp => {
+      const depth = localDepths.get(comp.id) || 0;
+      if (!depthGroups.has(depth)) {
+        depthGroups.set(depth, []);
       }
+      depthGroups.get(depth)!.push(comp);
+    });
+
+    const sortedDepths = Array.from(depthGroups.keys()).sort((a, b) => a - b);
+
+    sortedDepths.forEach((currentDepth, depthIndex) => {
+      const componentsAtDepth = depthGroups.get(currentDepth)!;
+
+      const sortedComponents = componentsAtDepth.sort((a, b) => {
+        const aExternalInputs = externalInputCounts.get(a.id) || 0;
+        const bExternalInputs = externalInputCounts.get(b.id) || 0;
+        if (aExternalInputs !== bExternalInputs) {
+          return aExternalInputs - bExternalInputs;
+        }
+        return a.name.localeCompare(b.name);
+      });
+
+      let localZ = 0;
+
+      if (depthIndex > 0) {
+        if (sortedComponents.length === 1) {
+          const singleComp = sortedComponents[0];
+          const totalInputs = singleComp.inputs?.length || 0;
+          const externalInputs = externalInputCounts.get(singleComp.id) || 0;
+
+          if (totalInputs === 1 && externalInputs === 0) {
+            const ungroupedIds = new Set(ungroupedComponents.map(c => c.id));
+            const internalConnections = connections.filter(
+              conn => ungroupedIds.has(conn.source) && conn.target === singleComp.id
+            );
+
+            if (internalConnections.length === 1) {
+              const sourceId = internalConnections[0].source;
+              const sourceZ = zValues.get(sourceId);
+              if (sourceZ !== undefined) {
+                localZ = sourceZ;
+              } else {
+                localZ = 0; // No external inputs, so start from 0
+              }
+            } else {
+              localZ = 0; // No external inputs, so start from 0
+            }
+          } else {
+            const totalInputs = singleComp.inputs?.length || 0;
+            const internalInputs = totalInputs - externalInputs;
+            localZ = externalInputs > 0 && internalInputs > 0 ? 1 : 0;
+          }
+        } else {
+          const firstComponent = sortedComponents[0];
+          const firstExternalInputs = externalInputCounts.get(firstComponent.id) || 0;
+          const firstTotalInputs = firstComponent.inputs?.length || 0;
+          const firstInternalInputs = firstTotalInputs - firstExternalInputs;
+          localZ = firstExternalInputs > 0 && firstInternalInputs > 0 ? 1 : 0;
+        }
+      } else {
+        const firstComponent = sortedComponents[0];
+        const firstExternalInputs = externalInputCounts.get(firstComponent.id) || 0;
+        const firstTotalInputs = firstComponent.inputs?.length || 0;
+        const firstInternalInputs = firstTotalInputs - firstExternalInputs;
+        localZ = firstExternalInputs > 0 && firstInternalInputs > 0 ? 1 : 0;
+      }
+
+      const usedLocalZAtThisDepth = new Set<number>();
+
+      sortedComponents.forEach((comp, index) => {
+        let assignedLocalZ: number;
+
+        const totalInputs = comp.inputs?.length || 0;
+        const externalInputs = externalInputCounts.get(comp.id) || 0;
+
+        if (totalInputs === 1 && externalInputs === 0) {
+          const ungroupedIds = new Set(ungroupedComponents.map(c => c.id));
+          const internalConnections = connections.filter(
+            conn => ungroupedIds.has(conn.source) && conn.target === comp.id
+          );
+
+          if (internalConnections.length === 1) {
+            const sourceId = internalConnections[0].source;
+            const sourceZ = zValues.get(sourceId);
+            if (sourceZ !== undefined) {
+              let candidateLocalZ = sourceZ;
+
+              while (usedLocalZAtThisDepth.has(candidateLocalZ)) {
+                candidateLocalZ++;
+              }
+
+              assignedLocalZ = candidateLocalZ;
+              zValues.set(comp.id, assignedLocalZ);
+              usedLocalZAtThisDepth.add(assignedLocalZ);
+              return; // Skip the default assignment
+            }
+          }
+        }
+
+        if (index === 0) {
+          assignedLocalZ = localZ;
+          while (usedLocalZAtThisDepth.has(assignedLocalZ)) {
+            assignedLocalZ++;
+          }
+          localZ = assignedLocalZ; // Update localZ for subsequent components
+        } else {
+          localZ++;
+          while (usedLocalZAtThisDepth.has(localZ)) {
+            localZ++;
+          }
+          assignedLocalZ = localZ;
+        }
+
+        zValues.set(comp.id, assignedLocalZ);
+        usedLocalZAtThisDepth.add(assignedLocalZ);
+      });
     });
   }
 
@@ -359,39 +584,28 @@ const calculateGroupGridSize = (
 ): { rows: number; cols: number } => {
   if (groupComponents.length === 0) return { rows: 0, cols: 0 };
 
-  if (groupInfo.type === "service") {
-    const gridPositions = groupComponents.map((c) => ({
+  if (groupInfo.type === 'service') {
+    const gridPositions = groupComponents.map(c => ({
       x: Math.floor(c.position.x / 300),
       y: Math.floor(c.position.y / 150),
     }));
 
-    const uniqueCols = [...new Set(gridPositions.map((p) => p.x))].sort(
-      (a, b) => a - b
-    );
-    const uniqueRows = [...new Set(gridPositions.map((p) => p.y))].sort(
-      (a, b) => a - b
-    );
+    const uniqueCols = [...new Set(gridPositions.map(p => p.x))].sort((a, b) => a - b);
+    const uniqueRows = [...new Set(gridPositions.map(p => p.y))].sort((a, b) => a - b);
 
-    const cols =
-      uniqueCols.length > 0
-        ? Math.max(...uniqueCols) + 1
-        : groupComponents.length;
+    const cols = uniqueCols.length > 0 ? Math.max(...uniqueCols) + 1 : groupComponents.length;
     const rows = uniqueRows.length > 0 ? Math.max(...uniqueRows) + 1 : 1;
 
     return { rows, cols };
   }
 
-  const gridPositions = groupComponents.map((c) => ({
+  const gridPositions = groupComponents.map(c => ({
     x: Math.floor(c.position.x / 300),
     y: Math.floor(c.position.y / 150),
   }));
 
-  const uniqueCols = [...new Set(gridPositions.map((p) => p.x))].sort(
-    (a, b) => a - b
-  );
-  const uniqueRows = [...new Set(gridPositions.map((p) => p.y))].sort(
-    (a, b) => a - b
-  );
+  const uniqueCols = [...new Set(gridPositions.map(p => p.x))].sort((a, b) => a - b);
+  const uniqueRows = [...new Set(gridPositions.map(p => p.y))].sort((a, b) => a - b);
 
   const cols = uniqueCols.length;
   const rows = uniqueRows.length;
@@ -406,10 +620,9 @@ const countGroupOutgoingConnections = (
   groupComponents: VectorComponent[],
   connections: VectorConnection[]
 ): number => {
-  const groupComponentIds = new Set(groupComponents.map((c) => c.id));
+  const groupComponentIds = new Set(groupComponents.map(c => c.id));
   return connections.filter(
-    (conn) =>
-      groupComponentIds.has(conn.source) && !groupComponentIds.has(conn.target)
+    conn => groupComponentIds.has(conn.source) && !groupComponentIds.has(conn.target)
   ).length;
 };
 
@@ -424,48 +637,33 @@ const alignGroups = (
   globalDepths: Map<string, number>
 ): VectorGroup[] => {
   const GROUP_VERTICAL_SPACING = 200;
-  const DEPTH_HORIZONTAL_SPACING = 300;
+  const DEPTH_SPACING = 300; // Same as component positioning spacing
+  const GROUP_PADDING = 50; // Padding for group positioning
 
-  const getGroupMinDepth = (groupId: string): number => {
+  const calculateGroupX = (groupId: string): number => {
     const groupComps = groupedComponents[groupId] || [];
     if (groupComps.length === 0) return 0;
 
-    const childDepths = groupComps.map(
-      (comp) => globalDepths.get(comp.id) || 0
-    );
+    const childDepths = groupComps.map(comp => globalDepths.get(comp.id) || 0);
     const minDepth = Math.min(...childDepths);
-    return minDepth;
+    return minDepth * DEPTH_SPACING - GROUP_PADDING;
   };
 
-  const globalGroup = groups.find(
-    (g) => g.name === "Global" || g.id === "Global"
-  );
-  const serviceGroups = groups.filter((g) => g.type === "service");
+  const globalGroup = groups.find(g => g.name === 'Global' || g.id === 'Global');
+  const serviceGroups = groups.filter(g => g.type === 'service');
   const otherGroups = groups.filter(
-    (g) => g.type !== "service" && g.name !== "Global" && g.id !== "Global"
+    g => g.type !== 'service' && g.name !== 'Global' && g.id !== 'Global'
   );
 
   const sortedServiceGroups = serviceGroups.sort((a, b) => {
-    const aOutgoing = countGroupOutgoingConnections(
-      groupedComponents[a.id] || [],
-      connections
-    );
-    const bOutgoing = countGroupOutgoingConnections(
-      groupedComponents[b.id] || [],
-      connections
-    );
+    const aOutgoing = countGroupOutgoingConnections(groupedComponents[a.id] || [], connections);
+    const bOutgoing = countGroupOutgoingConnections(groupedComponents[b.id] || [], connections);
     return aOutgoing - bOutgoing;
   });
 
   const sortedOtherGroups = otherGroups.sort((a, b) => {
-    const aOutgoing = countGroupOutgoingConnections(
-      groupedComponents[a.id] || [],
-      connections
-    );
-    const bOutgoing = countGroupOutgoingConnections(
-      groupedComponents[b.id] || [],
-      connections
-    );
+    const aOutgoing = countGroupOutgoingConnections(groupedComponents[a.id] || [], connections);
+    const bOutgoing = countGroupOutgoingConnections(groupedComponents[b.id] || [], connections);
     return aOutgoing - bOutgoing;
   });
 
@@ -473,9 +671,7 @@ const alignGroups = (
   let currentY = 0;
 
   if (globalGroup) {
-    const minChildDepth = getGroupMinDepth(globalGroup.id);
-    const groupX = minChildDepth * DEPTH_HORIZONTAL_SPACING;
-
+    const groupX = calculateGroupX(globalGroup.id);
     alignedGroups.push({
       ...globalGroup,
       position: { x: groupX, y: currentY },
@@ -486,12 +682,7 @@ const alignGroups = (
   }
 
   for (const group of sortedServiceGroups) {
-    const minChildDepth = getGroupMinDepth(group.id);
-    const groupX = minChildDepth * DEPTH_HORIZONTAL_SPACING;
-
-    if (group.name === "logformatter") {
-    }
-
+    const groupX = calculateGroupX(group.id);
     alignedGroups.push({
       ...group,
       position: { x: groupX, y: currentY },
@@ -502,9 +693,7 @@ const alignGroups = (
   }
 
   for (const group of sortedOtherGroups) {
-    const minChildDepth = getGroupMinDepth(group.id);
-    const groupX = minChildDepth * DEPTH_HORIZONTAL_SPACING;
-
+    const groupX = calculateGroupX(group.id);
     alignedGroups.push({
       ...group,
       position: { x: groupX, y: currentY },
@@ -523,55 +712,27 @@ const alignGroups = (
 const layoutGroupComponents = async (
   groupComponents: VectorComponent[],
   _connections: VectorConnection[],
-  groupInfo: VectorGroup,
-  localDepths: Map<string, number>,
+  _groupInfo: VectorGroup,
+  _localDepths: Map<string, number>,
   globalDepths: Map<string, number>,
   zValues: Map<string, number>,
   _groupDepths: Map<string, number>
 ): Promise<VectorComponent[]> => {
   if (groupComponents.length === 0) return [];
 
-  // const groupComponentIds = new Set(groupComponents.map((c) => c.id));
-
-  if (groupInfo.type === "service") {
-    const sortedComponents = groupComponents.sort((a, b) => {
-      const aDepth = globalDepths.get(a.id) || 0;
-      const bDepth = globalDepths.get(b.id) || 0;
-      return aDepth - bDepth;
-    });
-
-    const groupMinDepth = Math.min(
-      ...sortedComponents.map((c) => globalDepths.get(c.id) || 0)
-    );
-    const positionedComponents = sortedComponents.map((component) => {
-      const componentGlobalDepth = globalDepths.get(component.id) || 0;
-      const componentLocalZ = zValues.get(component.id) || 0;
-      const relativeDepth = componentGlobalDepth - groupMinDepth;
-      return {
-        ...component,
-        position: {
-          x: relativeDepth * 300,
-          y: componentLocalZ * 150,
-        },
-      };
-    });
-
-    return positionedComponents;
-  }
-
   const sortedComponents = groupComponents.sort((a, b) => {
-    const aDepth = localDepths.get(a.id) || 0;
-    const bDepth = localDepths.get(b.id) || 0;
+    const aDepth = globalDepths.get(a.id) || 0;
+    const bDepth = globalDepths.get(b.id) || 0;
     return aDepth - bDepth;
   });
 
-  const positionedComponents = sortedComponents.map((component) => {
-    const componentLocalDepth = localDepths.get(component.id) || 0;
+  const positionedComponents = sortedComponents.map(component => {
+    const componentGlobalDepth = globalDepths.get(component.id) || 0;
     const componentLocalZ = zValues.get(component.id) || 0;
     return {
       ...component,
       position: {
-        x: componentLocalDepth * 300,
+        x: componentGlobalDepth * 300,
         y: componentLocalZ * 150,
       },
     };
@@ -589,27 +750,21 @@ export const arrangeComponentsDepthBased = async (
   groups: VectorGroup[]
 ): Promise<{ components: VectorComponent[]; groups: VectorGroup[] }> => {
   const extendedGroups = [...groups];
-  const hasGlobalGroup = groups.some(
-    (g) => g.name === "Global" || g.id === "Global"
-  );
+  const hasGlobalGroup = groups.some(g => g.name === 'Global' || g.id === 'Global');
   if (!hasGlobalGroup) {
     extendedGroups.push({
-      id: "Global",
-      name: "Global",
-      type: "subsystem" as const,
-      match_type: "source,sink,transform,route",
-      match_name: "*",
-      description: "Global group for all ungrouped components",
+      id: 'Global',
+      name: 'Global',
+      type: 'subsystem' as const,
+      match_type: 'source,sink,transform,route',
+      match_name: '*',
+      description: 'Global group for all ungrouped components',
       position: { x: 0, y: 0 },
       size: { width: 400, height: 300 },
     });
   }
 
-  const globalDepths = calculateGlobalDepths(
-    components,
-    connections,
-    extendedGroups
-  );
+  const globalDepths = calculateGlobalDepths(components, connections, extendedGroups);
   const groupedComponents = groupComponents(components, extendedGroups);
   const groupDepths = calculateGroupDepths(
     components,
@@ -680,8 +835,8 @@ export const arrangeComponentsDepthBased = async (
   const GROUP_VERTICAL_SPACING = 50; // Space between groups
 
   const sortedAlignedGroups = [...alignedGroups].sort((a, b) => {
-    if (a.name === "Global") return -1;
-    if (b.name === "Global") return 1;
+    if (a.name === 'Global') return -1;
+    if (b.name === 'Global') return 1;
 
     return a.position!.y - b.position!.y;
   });
@@ -690,18 +845,15 @@ export const arrangeComponentsDepthBased = async (
 
   for (const group of sortedAlignedGroups) {
     const groupComponents = groupedComponents[group.id] || [];
-    const groupLayoutedComponents = allLayoutedComponents.filter((c) =>
-      groupComponents.some((gc) => gc.id === c.id)
+    const groupLayoutedComponents = allLayoutedComponents.filter(c =>
+      groupComponents.some(gc => gc.id === c.id)
     );
 
     if (groupLayoutedComponents.length > 0) {
-      const alignedGroup = alignedGroups.find((ag) => ag.id === group.id);
-      const groupOffsetX = alignedGroup?.position?.x ?? 0;
-
-      const componentsWithGroupZ = groupLayoutedComponents.map((comp) => ({
+      const componentsWithGroupZ = groupLayoutedComponents.map(comp => ({
         ...comp,
         position: {
-          x: comp.position.x + groupOffsetX + GROUP_PADDING,
+          x: comp.position.x, // Use only the global depth-based X position, no group offset
           y: comp.position.y + cumulativeGroupZ + GROUP_TOP_PADDING,
         },
       }));
@@ -711,15 +863,15 @@ export const arrangeComponentsDepthBased = async (
       const nodeWidth = 200;
       const nodeHeight = 80;
 
-      const originalPositions = groupLayoutedComponents.map((c) => c.position);
-      const minX = Math.min(...originalPositions.map((p) => p.x));
-      const minY = Math.min(...originalPositions.map((p) => p.y));
-      const maxX = Math.max(...originalPositions.map((p) => p.x + nodeWidth));
-      const maxY = Math.max(...originalPositions.map((p) => p.y + nodeHeight));
+      const finalPositions = componentsWithGroupZ.map(c => c.position);
+      const minX = Math.min(...finalPositions.map(p => p.x));
+      const minY = Math.min(...finalPositions.map(p => p.y));
+      const maxX = Math.max(...finalPositions.map(p => p.x + nodeWidth));
+      const maxY = Math.max(...finalPositions.map(p => p.y + nodeHeight));
 
       const groupBounds = {
-        x: group.position?.x ?? minX - GROUP_PADDING,
-        y: minY - GROUP_PADDING + cumulativeGroupZ,
+        x: minX - GROUP_PADDING,
+        y: minY - GROUP_PADDING,
         width: maxX - minX + GROUP_PADDING * 2,
         height: maxY - minY + GROUP_PADDING * 2,
       };

@@ -1,11 +1,11 @@
-import { create } from "zustand";
+import { create } from 'zustand';
 import type {
   VectorComponent,
   VectorConnection,
   VectorPipeline,
   GlobalConfig,
   VectorGroup,
-} from "../types/vector";
+} from '../types/vector';
 import {
   Node,
   Edge,
@@ -16,8 +16,8 @@ import {
   NodeChange,
   EdgeChange,
   MarkerType,
-} from "reactflow";
-import { groupComponents } from "../utils/groupUtils";
+} from 'reactflow';
+import { groupComponents } from '../utils/groupUtils';
 
 interface DuplicateState {
   component: VectorComponent | null;
@@ -62,10 +62,7 @@ interface PipelineState {
   placeDuplicate: (flowPosition: { x: number; y: number }) => void;
   cancelDuplication: () => void;
 
-  openContextMenu: (
-    position: { x: number; y: number },
-    componentId: string
-  ) => void;
+  openContextMenu: (position: { x: number; y: number }, componentId: string) => void;
   closeContextMenu: () => void;
 
   setGlobalConfig: (config: GlobalConfig) => void;
@@ -101,22 +98,22 @@ const convertConnectionToEdge = (connection: VectorConnection): Edge => ({
   target: connection.target,
   sourceHandle: connection.sourceHandle,
   targetHandle: connection.targetHandle,
-  type: "smoothstep",
+  type: 'smoothstep',
   markerEnd: {
     type: MarkerType.ArrowClosed,
     width: 20,
     height: 20,
-    color: "#374151",
+    color: '#ffffff',
   },
   style: {
     strokeWidth: 2,
-    stroke: "#374151",
+    stroke: '#ffffff',
   },
 });
 
 const convertGroupToNode = (group: VectorGroup): Node => ({
   id: `group-${group.id}`,
-  type: "group",
+  type: 'group',
   position: group.position || { x: 0, y: 0 },
   data: { group },
   style: {
@@ -148,15 +145,15 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
   },
   autoLayout: false,
 
-  setNodes: (nodes) => set({ nodes }),
-  setEdges: (edges) => set({ edges }),
+  setNodes: nodes => set({ nodes }),
+  setEdges: edges => set({ edges }),
 
-  onNodesChange: (changes) => {
+  onNodesChange: changes => {
     const { nodes, components, autoLayout } = get();
     const updatedNodes = applyNodeChanges(changes, nodes);
 
-    const updatedComponents = components.map((component) => {
-      const node = updatedNodes.find((n) => n.id === component.id);
+    const updatedComponents = components.map(component => {
+      const node = updatedNodes.find(n => n.id === component.id);
       if (node && node.position) {
         return { ...component, position: node.position };
       }
@@ -165,32 +162,36 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
 
     set({ nodes: updatedNodes, components: updatedComponents });
 
-    // Trigger auto-layout if enabled and there were position changes
-    if (autoLayout && changes.some(change => change.type === 'position')) {
+    if (
+      autoLayout &&
+      changes.some(
+        change => change.type === 'position' && components.some(comp => comp.id === change.id)
+      )
+    ) {
       setTimeout(() => get().applyAutoLayout(), 100);
     }
   },
 
-  onEdgesChange: (changes) => {
+  onEdgesChange: changes => {
     const { edges } = get();
     set({ edges: applyEdgeChanges(changes, edges) });
   },
 
-  onConnect: (connection) => {
+  onConnect: connection => {
     const { edges, autoLayout } = get();
     const newEdge = {
       ...connection,
       id: `${connection.source}-${connection.target}`,
-      type: "smoothstep",
+      type: 'smoothstep',
       markerEnd: {
         type: MarkerType.ArrowClosed,
         width: 20,
         height: 20,
-        color: "#374151",
+        color: '#ffffff',
       },
       style: {
         strokeWidth: 2,
-        stroke: "#374151",
+        stroke: '#ffffff',
       },
     } as Edge;
 
@@ -210,13 +211,12 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
       connections: [...connections, vectorConnection],
     });
 
-    // Trigger auto-layout if enabled
     if (autoLayout) {
       setTimeout(() => get().applyAutoLayout(), 100);
     }
   },
 
-  addComponent: (component) => {
+  addComponent: component => {
     const { components, nodes, autoLayout } = get();
     const newComponents = [...components, component];
     const newNodes = [...nodes, convertComponentToNode(component)];
@@ -226,7 +226,6 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
       nodes: newNodes,
     });
 
-    // Trigger auto-layout if enabled
     if (autoLayout) {
       setTimeout(() => get().applyAutoLayout(), 100);
     }
@@ -234,10 +233,8 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
 
   updateComponent: (id, updates) => {
     const { components, nodes } = get();
-    const updatedComponents = components.map((c) =>
-      c.id === id ? { ...c, ...updates } : c
-    );
-    const updatedNodes = nodes.map((n) =>
+    const updatedComponents = components.map(c => (c.id === id ? { ...c, ...updates } : c));
+    const updatedNodes = nodes.map(n =>
       n.id === id
         ? {
             ...n,
@@ -252,16 +249,12 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
     });
   },
 
-  deleteComponent: (id) => {
+  deleteComponent: id => {
     const { components, nodes, edges, connections, autoLayout } = get();
-    const filteredComponents = components.filter((c) => c.id !== id);
-    const filteredNodes = nodes.filter((n) => n.id !== id);
-    const filteredEdges = edges.filter(
-      (e) => e.source !== id && e.target !== id
-    );
-    const filteredConnections = connections.filter(
-      (c) => c.source !== id && c.target !== id
-    );
+    const filteredComponents = components.filter(c => c.id !== id);
+    const filteredNodes = nodes.filter(n => n.id !== id);
+    const filteredEdges = edges.filter(e => e.source !== id && e.target !== id);
+    const filteredConnections = connections.filter(c => c.source !== id && c.target !== id);
 
     set({
       components: filteredComponents,
@@ -271,24 +264,21 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
       selectedComponent: null,
     });
 
-    // Trigger auto-layout if enabled
     if (autoLayout) {
       setTimeout(() => get().applyAutoLayout(), 100);
     }
   },
 
-  duplicateComponent: (componentId) => {
+  duplicateComponent: componentId => {
     const { components } = get();
-    const originalComponent = components.find((c) => c.id === componentId);
+    const originalComponent = components.find(c => c.id === componentId);
     if (!originalComponent) {
       throw new Error(`Component with id ${componentId} not found`);
     }
 
-    // Generate a unique name with increment
     const generateUniqueName = (baseName: string) => {
-      const existingNames = new Set(components.map((c) => c.name));
+      const existingNames = new Set(components.map(c => c.name));
 
-      // Extract base name and current number if it exists
       const match = baseName.match(/^(.*?)(?:\s*\((\d+)\))?$/);
       const baseNameOnly = match ? match[1].trim() : baseName;
 
@@ -303,13 +293,10 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
       return newName;
     };
 
-    // Create duplicate component
     const duplicateComponent: VectorComponent = {
       ...originalComponent,
-      id: `${originalComponent.id}_${Date.now()}_${Math.random()
-        .toString(36)
-        .substr(2, 9)}`,
-      name: generateUniqueName(originalComponent.name || "Component"),
+      id: `${originalComponent.id}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      name: generateUniqueName(originalComponent.name || 'Component'),
       position: {
         x: originalComponent.position.x + 50, // Offset slightly
         y: originalComponent.position.y + 50,
@@ -320,7 +307,7 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
     return duplicateComponent;
   },
 
-  startDuplication: (componentId) => {
+  startDuplication: componentId => {
     const duplicatedComponent = get().duplicateComponent(componentId);
     set({
       duplicateState: {
@@ -331,7 +318,7 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
     });
   },
 
-  updateDuplicatePosition: (position) => {
+  updateDuplicatePosition: position => {
     const { duplicateState } = get();
     if (duplicateState.isDragging) {
       set({
@@ -343,7 +330,7 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
     }
   },
 
-  placeDuplicate: (flowPosition) => {
+  placeDuplicate: flowPosition => {
     const { duplicateState } = get();
     if (duplicateState.component && duplicateState.isDragging) {
       const finalComponent = {
@@ -394,11 +381,58 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
     });
   },
 
-  selectComponent: (component) => set({ selectedComponent: component }),
+  selectComponent: component => {
+    const { edges, components } = get();
 
-  setGlobalConfig: (config) => set({ global: config }),
+    const getComponentTypeColor = (comp: VectorComponent) => {
+      switch (comp.type) {
+        case 'source':
+          return 'rgb(76, 175, 80)'; // Green
+        case 'transform':
+          return comp.subtype === 'route' ? 'rgb(156, 39, 176)' : 'rgb(255, 152, 0)'; // Purple for routes, Orange for transforms
+        case 'sink':
+          return 'rgb(33, 150, 243)'; // Blue
+        default:
+          return '#ffffff';
+      }
+    };
 
-  setAutoLayout: (enabled) => {
+    const updatedEdges = edges.map(edge => {
+      let newColor = '#ffffff'; // Default white
+
+      if (component) {
+        if (edge.source === component.id || edge.target === component.id) {
+          const targetComponent = components.find(c => c.id === edge.target);
+          if (targetComponent) {
+            newColor = getComponentTypeColor(targetComponent);
+          }
+        }
+      }
+
+      return {
+        ...edge,
+        style: {
+          strokeWidth: 2,
+          stroke: newColor,
+        },
+        markerEnd: {
+          type: MarkerType.ArrowClosed,
+          width: 20,
+          height: 20,
+          color: newColor,
+        },
+      };
+    });
+
+    set({
+      selectedComponent: component,
+      edges: updatedEdges,
+    });
+  },
+
+  setGlobalConfig: config => set({ global: config }),
+
+  setAutoLayout: enabled => {
     set({ autoLayout: enabled });
     if (enabled) {
       get().applyAutoLayout();
@@ -410,24 +444,17 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
     if (components.length === 0) return;
 
     try {
-      // Import the layout function dynamically to avoid circular dependencies
-      const { arrangeComponentsSimpleGroups } = await import(
-        "../utils/simpleGroupLayout"
-      );
+      const { arrangeComponentsSimpleGroups } = await import('../utils/simpleGroupLayout');
       const { components: layoutedComponents, groups: layoutedGroups } =
         await arrangeComponentsSimpleGroups(components, connections, groups);
 
-      // Update components with new positions
-      const updatedComponents = components.map((component) => {
-        const layouted = layoutedComponents.find((c) => c.id === component.id);
-        return layouted
-          ? { ...component, position: layouted.position }
-          : component;
+      const updatedComponents = components.map(component => {
+        const layouted = layoutedComponents.find(c => c.id === component.id);
+        return layouted ? { ...component, position: layouted.position } : component;
       });
 
-      // Update groups with new positions and sizes
-      const updatedGroups = groups.map((group) => {
-        const layouted = layoutedGroups.find((g) => g.id === group.id);
+      const updatedGroups = groups.map(group => {
+        const layouted = layoutedGroups.find(g => g.id === group.id);
         return layouted
           ? {
               ...group,
@@ -437,27 +464,22 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
           : group;
       });
 
-      // Convert components to nodes with updated positions
       const updatedNodes = updatedComponents.map(convertComponentToNode);
-      const groupedComponents = groupComponents(
-        updatedComponents,
-        updatedGroups
-      );
+      const groupedComponents = groupComponents(updatedComponents, updatedGroups);
 
-      // Add parent-child relationships for React Flow
-      const nodesWithParents = updatedNodes.map((node) => {
-        const component = updatedComponents.find((c) => c.id === node.id);
+      const nodesWithParents = updatedNodes.map(node => {
+        const component = updatedComponents.find(c => c.id === node.id);
         if (component) {
-          const parentGroup = updatedGroups.find((group) => {
+          const parentGroup = updatedGroups.find(group => {
             const components = groupedComponents[group.id];
-            return components.some((c) => c.id === component.id);
+            return components.some(c => c.id === component.id);
           });
 
           if (parentGroup) {
             return {
               ...node,
               parentId: `group-${parentGroup.id}`,
-              extent: "parent" as const,
+              extent: 'parent' as const,
               position: {
                 x: component.position.x - (parentGroup.position?.x || 0),
                 y: component.position.y - (parentGroup.position?.y || 0),
@@ -476,34 +498,29 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
         groups: updatedGroups,
         nodes: allNodes,
       });
-    } catch (error) {
-      console.error("Auto-layout failed:", error);
-    }
+    } catch (error) {}
   },
 
-  loadPipeline: (pipeline) => {
+  loadPipeline: pipeline => {
     const componentNodes = pipeline.components.map(convertComponentToNode);
 
     const groupNodes = pipeline.groups.map(convertGroupToNode);
 
-    const groupedComponents = groupComponents(
-      pipeline.components,
-      pipeline.groups
-    );
+    const groupedComponents = groupComponents(pipeline.components, pipeline.groups);
 
-    const nodesWithParents = componentNodes.map((node) => {
-      const component = pipeline.components.find((c) => c.id === node.id);
+    const nodesWithParents = componentNodes.map(node => {
+      const component = pipeline.components.find(c => c.id === node.id);
       if (component) {
-        const parentGroup = pipeline.groups.find((group) => {
+        const parentGroup = pipeline.groups.find(group => {
           const components = groupedComponents[group.id];
-          return components.some((c) => c.id === component.id);
+          return components.some(c => c.id === component.id);
         });
 
         if (parentGroup) {
           return {
             ...node,
             parentId: `group-${parentGroup.id}`,
-            extent: "parent" as const,
+            extent: 'parent' as const,
             position: {
               x: component.position.x - (parentGroup.position?.x || 0),
               y: component.position.y - (parentGroup.position?.y || 0),
@@ -514,22 +531,13 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
       return node;
     });
 
-    const connectionsWithHandles = pipeline.connections.map((connection) => {
-      const targetComponent = pipeline.components.find(
-        (c) => c.id === connection.target
-      );
-      if (
-        targetComponent &&
-        targetComponent.inputs &&
-        targetComponent.inputs.length > 1
-      ) {
-        const inputIndex = targetComponent.inputs.findIndex((input) => {
-          if (input.includes(".")) {
-            const [sourceId, sourceHandle] = input.split(".");
-            return (
-              sourceId === connection.source &&
-              sourceHandle === connection.sourceHandle
-            );
+    const connectionsWithHandles = pipeline.connections.map(connection => {
+      const targetComponent = pipeline.components.find(c => c.id === connection.target);
+      if (targetComponent && targetComponent.inputs && targetComponent.inputs.length > 1) {
+        const inputIndex = targetComponent.inputs.findIndex(input => {
+          if (input.includes('.')) {
+            const [sourceId, sourceHandle] = input.split('.');
+            return sourceId === connection.source && sourceHandle === connection.sourceHandle;
           }
 
           return input === connection.source;
@@ -583,13 +591,13 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
 
   getComponentGridPosition: (componentId: string) => {
     const { components, groups } = get();
-    const component = components.find((c) => c.id === componentId);
+    const component = components.find(c => c.id === componentId);
     if (!component) return { col: 0, row: 0 };
 
     const groupedComponents = groupComponents(components, groups);
-    const componentGroup = groups.find((group) => {
+    const componentGroup = groups.find(group => {
       const groupComps = groupedComponents[group.id] || [];
-      return groupComps.some((c) => c.id === componentId);
+      return groupComps.some(c => c.id === componentId);
     });
 
     if (!componentGroup || !componentGroup.position) {

@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef, useEffect } from "react";
+import React, { useState, useCallback, useRef, useEffect } from 'react';
 import ReactFlow, {
   Background,
   Controls,
@@ -6,13 +6,13 @@ import ReactFlow, {
   ReactFlowProvider,
   ReactFlowInstance,
   useReactFlow,
-} from "reactflow";
-import { SourceBlock, TransformBlock, SinkBlock, GroupBlock } from "../blocks";
-import { usePipelineStore } from "../../stores/pipelineStore";
-import { VectorComponent } from "../../types";
-import { ComponentDefinition } from "../../data/componentDefinitions";
-import { AddComponentModal } from "./AddComponentModal";
-import { CanvasContextMenu } from "./CanvasContextMenu";
+} from 'reactflow';
+import { SourceBlock, TransformBlock, SinkBlock, GroupBlock } from '../blocks';
+import { usePipelineStore } from '../../stores/pipelineStore';
+import { VectorComponent } from '../../types';
+import { ComponentDefinition } from '../../data/componentDefinitions';
+import { AddComponentModal } from './AddComponentModal';
+import { CanvasContextMenu } from './CanvasContextMenu';
 
 const nodeTypes = {
   source: SourceBlock,
@@ -65,13 +65,12 @@ export const PipelineCanvas: React.FC = () => {
 
   const onDragOver = useCallback((event: React.DragEvent) => {
     event.preventDefault();
-    event.dataTransfer.dropEffect = "move";
+    event.dataTransfer.dropEffect = 'move';
   }, []);
 
   const onPaneContextMenu = useCallback(
     (event: React.MouseEvent) => {
       event.preventDefault();
-      // Close any open component context menus when opening canvas context menu
       closeContextMenu();
 
       const reactFlowBounds = reactFlowWrapper.current?.getBoundingClientRect();
@@ -79,13 +78,11 @@ export const PipelineCanvas: React.FC = () => {
         return;
       }
 
-      // Calculate the position in the flow coordinates for component placement
       const flowPosition = reactFlowInstance.current.project({
         x: event.clientX - reactFlowBounds.left,
         y: event.clientY - reactFlowBounds.top,
       });
 
-      // Screen position for context menu placement
       const screenPosition = {
         x: event.clientX,
         y: event.clientY,
@@ -101,7 +98,6 @@ export const PipelineCanvas: React.FC = () => {
   );
 
   const handleAddComponent = useCallback(() => {
-    // Close the context menu and open the modal
     setCanvasContextMenu({
       isOpen: false,
       position: { x: 0, y: 0 },
@@ -120,7 +116,7 @@ export const PipelineCanvas: React.FC = () => {
       event.preventDefault();
 
       const reactFlowBounds = reactFlowWrapper.current?.getBoundingClientRect();
-      const data = event.dataTransfer.getData("application/reactflow");
+      const data = event.dataTransfer.getData('application/reactflow');
 
       if (!data || !reactFlowBounds || !reactFlowInstance.current) {
         return;
@@ -147,7 +143,7 @@ export const PipelineCanvas: React.FC = () => {
           inputs: [],
         };
 
-        if (definition.subtype === "route") {
+        if (definition.subtype === 'route') {
           component.outputs = Object.keys(definition.defaultConfig);
         }
 
@@ -173,7 +169,6 @@ export const PipelineCanvas: React.FC = () => {
     });
   }, []);
 
-  // Handle mouse movement for duplicate component following cursor
   const onPaneMouseMove = useCallback(
     (event: React.MouseEvent) => {
       if (duplicateState.isDragging) {
@@ -186,16 +181,13 @@ export const PipelineCanvas: React.FC = () => {
     [duplicateState.isDragging, updateDuplicatePosition]
   );
 
-  // Handle click to place duplicate component and close context menus
   const onPaneClick = useCallback(
     (event: React.MouseEvent) => {
-      // Always close context menus on left click anywhere
       closeContextMenu();
       closeCanvasContextMenu();
 
       if (duplicateState.isDragging && reactFlowInstance.current) {
-        const reactFlowBounds =
-          reactFlowWrapper.current?.getBoundingClientRect();
+        const reactFlowBounds = reactFlowWrapper.current?.getBoundingClientRect();
         if (reactFlowBounds) {
           const flowPosition = reactFlowInstance.current.project({
             x: event.clientX - reactFlowBounds.left,
@@ -205,18 +197,12 @@ export const PipelineCanvas: React.FC = () => {
         }
       }
     },
-    [
-      duplicateState.isDragging,
-      placeDuplicate,
-      closeContextMenu,
-      closeCanvasContextMenu,
-    ]
+    [duplicateState.isDragging, placeDuplicate, closeContextMenu, closeCanvasContextMenu]
   );
 
-  // ESC key handler to cancel duplication and close context menus
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === 'Escape') {
         if (duplicateState.isDragging) {
           cancelDuplication();
         }
@@ -224,8 +210,8 @@ export const PipelineCanvas: React.FC = () => {
       }
     };
 
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
   }, [duplicateState.isDragging, cancelDuplication, closeContextMenu]);
 
   return (
@@ -259,35 +245,38 @@ export const PipelineCanvas: React.FC = () => {
         panOnDrag={true}
         selectNodesOnDrag={false}
         style={{
-          background:
-            "radial-gradient(circle at 50% 50%, rgba(255,255,255,0.1) 0%, transparent 70%)",
+          background: 'var(--vscode-panel)',
         }}
       >
-        <Background color="rgba(255,255,255,0.1)" gap={30} size={2} />
+        <Background color="var(--vscode-border-subtle)" gap={20} size={1} />
         <Controls
-          className="bg-white/10 backdrop-blur-sm border border-white/20 rounded-lg shadow-glassmorphism"
+          className="vscode-button-secondary"
           style={{
-            background: "rgba(255,255,255,0.1)",
-            backdropFilter: "blur(10px)",
+            background: 'var(--vscode-button-secondary)',
+            border: '1px solid var(--vscode-border)',
+            borderRadius: '4px',
           }}
         />
         <MiniMap
-          nodeColor={(node) => {
+          nodeColor={node => {
             switch (node.type) {
-              case "source":
-                return "#10b981";
-              case "transform":
-                return node.data?.subtype === "route" ? "#8b5cf6" : "#3b82f6";
-              case "sink":
-                return "#ef4444";
+              case 'source':
+                return 'rgb(var(--vscode-source-color))';
+              case 'transform':
+                return node.data?.subtype === 'route'
+                  ? 'rgb(var(--vscode-route-color))'
+                  : 'rgb(var(--vscode-transform-color))';
+              case 'sink':
+                return 'rgb(var(--vscode-sink-color))';
               default:
-                return "#6b7280";
+                return 'var(--vscode-text-muted)';
             }
           }}
-          className="glassmorphism border border-white/20 rounded-xl shadow-glassmorphism animate-fade-in"
+          className="vscode-bg-secondary"
           style={{
-            background: "rgba(255,255,255,0.1)",
-            backdropFilter: "blur(10px)",
+            background: 'var(--vscode-bg-secondary)',
+            border: '1px solid var(--vscode-border)',
+            borderRadius: '4px',
           }}
         />
       </ReactFlow>
@@ -310,40 +299,39 @@ export const PipelineCanvas: React.FC = () => {
               relative overflow-hidden cursor-crosshair
             `}
             style={{
-              width: "200px",
-              height: "80px",
-              background: "rgba(255, 255, 255, 0.1)",
-              backdropFilter: "blur(10px)",
+              width: '200px',
+              height: '80px',
+              background: 'rgba(255, 255, 255, 0.1)',
+              backdropFilter: 'blur(10px)',
             }}
           >
             <div
               className="text-white px-3 py-2 flex-1 flex flex-col justify-center rounded-t-lg relative z-10 font-bold"
               style={{
                 background:
-                  duplicateState.component.type === "source"
-                    ? "linear-gradient(45deg, #10b981, #06b6d4)"
-                    : duplicateState.component.type === "transform"
-                    ? duplicateState.component.subtype === "route"
-                      ? "linear-gradient(45deg, #8b5cf6, #ec4899)"
-                      : "linear-gradient(45deg, #3b82f6, #8b5cf6)"
-                    : "linear-gradient(45deg, #ef4444, #f97316)",
+                  duplicateState.component.type === 'source'
+                    ? 'linear-gradient(45deg, #10b981, #06b6d4)'
+                    : duplicateState.component.type === 'transform'
+                      ? duplicateState.component.subtype === 'route'
+                        ? 'linear-gradient(45deg, #8b5cf6, #ec4899)'
+                        : 'linear-gradient(45deg, #3b82f6, #8b5cf6)'
+                      : 'linear-gradient(45deg, #ef4444, #f97316)',
               }}
             >
               <div
                 className="text-sm font-bold text-center leading-tight break-words"
                 style={{
-                  textShadow:
-                    "0 2px 4px rgba(0, 0, 0, 0.8), 0 0 8px rgba(0, 0, 0, 0.4)",
-                  color: "white",
+                  textShadow: '0 2px 4px rgba(0, 0, 0, 0.8), 0 0 8px rgba(0, 0, 0, 0.4)',
+                  color: 'white',
                 }}
               >
-                {duplicateState.component.name || "Unnamed Component"}
+                {duplicateState.component.name || 'Unnamed Component'}
               </div>
               <div
                 className="text-xs text-center mt-1 font-medium"
                 style={{
-                  textShadow: "0 1px 3px rgba(0, 0, 0, 0.8)",
-                  color: "rgba(255, 255, 255, 0.9)",
+                  textShadow: '0 1px 3px rgba(0, 0, 0, 0.8)',
+                  color: 'rgba(255, 255, 255, 0.9)',
                 }}
               >
                 {duplicateState.component.subtype}
