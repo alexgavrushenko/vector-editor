@@ -41,6 +41,7 @@ interface PipelineState {
   global: GlobalConfig;
 
   selectedComponent: VectorComponent | null;
+  highlightedNodes: Set<string>;
   duplicateState: DuplicateState;
   contextMenuState: ContextMenuState;
   autoLayout: boolean;
@@ -56,6 +57,8 @@ interface PipelineState {
   deleteComponent: (id: string) => void;
   duplicateComponent: (componentId: string) => VectorComponent;
   selectComponent: (component: VectorComponent | null) => void;
+  setHighlightedNodes: (nodeIds: Set<string>) => void;
+  getConnectedNodes: (componentId: string) => { inputs: string[], outputs: string[] };
 
   startDuplication: (componentId: string) => void;
   updateDuplicatePosition: (position: { x: number; y: number }) => void;
@@ -133,6 +136,7 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
   groups: [],
   global: {},
   selectedComponent: null,
+  highlightedNodes: new Set<string>(),
   duplicateState: {
     component: null,
     isDragging: false,
@@ -424,10 +428,41 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
       };
     });
 
+    // Update highlighting based on the selected component
+    let highlightedNodes = new Set<string>();
+    if (component) {
+      const connectedNodes = get().getConnectedNodes(component.id);
+      highlightedNodes = new Set([...connectedNodes.inputs, ...connectedNodes.outputs]);
+    }
+
     set({
       selectedComponent: component,
       edges: updatedEdges,
+      highlightedNodes,
     });
+  },
+
+  setHighlightedNodes: nodeIds => {
+    set({ highlightedNodes: nodeIds });
+  },
+
+  getConnectedNodes: componentId => {
+    const { connections } = get();
+    const inputs: string[] = [];
+    const outputs: string[] = [];
+
+    connections.forEach(connection => {
+      if (connection.target === componentId) {
+        // This connection feeds into the selected component
+        inputs.push(connection.source);
+      }
+      if (connection.source === componentId) {
+        // This connection outputs from the selected component
+        outputs.push(connection.target);
+      }
+    });
+
+    return { inputs: [...new Set(inputs)], outputs: [...new Set(outputs)] };
   },
 
   setGlobalConfig: config => set({ global: config }),
@@ -564,6 +599,7 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
       nodes: allNodes,
       edges,
       selectedComponent: null,
+      highlightedNodes: new Set<string>(),
     });
   },
 
@@ -586,6 +622,7 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
       groups: [],
       global: {},
       selectedComponent: null,
+      highlightedNodes: new Set<string>(),
     });
   },
 

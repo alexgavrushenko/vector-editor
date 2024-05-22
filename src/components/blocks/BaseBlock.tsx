@@ -23,6 +23,7 @@ export const BaseBlock: React.FC<BaseBlockProps> = ({ data, selected }) => {
     contextMenuState,
     openContextMenu,
     closeContextMenu,
+    highlightedNodes,
   } = usePipelineStore();
   const { component } = data;
 
@@ -113,12 +114,13 @@ export const BaseBlock: React.FC<BaseBlockProps> = ({ data, selected }) => {
   const isRouteTransform = component.type === 'transform' && component.subtype === 'route';
   const outputKeys = isRouteTransform ? Object.keys(component.config) : [];
   const typeColors = getTypeColor(component.type);
+  const isHighlighted = highlightedNodes.has(component.id);
 
   return (
     <div
       className={`
         w-[220px] h-[60px] border cursor-pointer
-        ${selected ? 'border-focus shadow-md' : 'border-primary'}
+        ${selected ? 'border-focus shadow-md' : isHighlighted ? 'border-highlighted shadow-sm' : 'border-primary'}
         hover:border-light transition-all duration-200 flex flex-col
         relative overflow-hidden group
       `}
@@ -126,11 +128,12 @@ export const BaseBlock: React.FC<BaseBlockProps> = ({ data, selected }) => {
         background: selected
           ? `linear-gradient(135deg, ${typeColors.backgroundBright}, ${typeColors.background})`
           : `linear-gradient(135deg, ${typeColors.backgroundLight}, ${typeColors.backgroundLight})`,
-        borderColor: selected ? typeColors.background : typeColors.borderColor,
+        borderColor: selected ? typeColors.background : isHighlighted ? typeColors.background : typeColors.borderColor,
         borderRadius: '4px',
-        borderWidth: selected ? '3px' : '1px',
+        borderWidth: selected ? '3px' : isHighlighted ? '2px' : '1px',
         borderLeftWidth: '4px',
         borderLeftColor: typeColors.background,
+        boxShadow: isHighlighted && !selected ? `0 0 0 1px ${typeColors.background}` : undefined,
       }}
       onClick={handleClick}
       onContextMenu={handleRightClick}

@@ -6,6 +6,7 @@ import ReactFlow, {
   ReactFlowProvider,
   ReactFlowInstance,
   useReactFlow,
+  OnSelectionChangeParams,
 } from 'reactflow';
 import { SourceBlock, TransformBlock, SinkBlock, GroupBlock } from '../blocks';
 import { usePipelineStore } from '../../stores/pipelineStore';
@@ -57,11 +58,29 @@ export const PipelineCanvas: React.FC = () => {
     placeDuplicate,
     cancelDuplication,
     closeContextMenu,
+    selectComponent,
+    components,
   } = usePipelineStore();
 
   const onInit = useCallback((instance: ReactFlowInstance) => {
     reactFlowInstance.current = instance;
   }, []);
+
+  const onSelectionChange = useCallback((params: OnSelectionChangeParams) => {
+    const selectedNodes = params.nodes;
+    
+    if (selectedNodes.length === 1) {
+      // When a single node is selected, find the corresponding component and select it
+      const selectedNode = selectedNodes[0];
+      const component = components.find(c => c.id === selectedNode.id);
+      if (component) {
+        selectComponent(component);
+      }
+    } else {
+      // When no nodes or multiple nodes are selected, clear selection
+      selectComponent(null);
+    }
+  }, [components, selectComponent]);
 
   const onDragOver = useCallback((event: React.DragEvent) => {
     event.preventDefault();
@@ -228,6 +247,7 @@ export const PipelineCanvas: React.FC = () => {
         onPaneContextMenu={onPaneContextMenu}
         onPaneMouseMove={onPaneMouseMove}
         onPaneClick={onPaneClick}
+        onSelectionChange={onSelectionChange}
         nodeTypes={nodeTypes}
         fitView
         fitViewOptions={{
