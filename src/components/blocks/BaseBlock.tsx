@@ -128,7 +128,11 @@ export const BaseBlock: React.FC<BaseBlockProps> = ({ data, selected }) => {
         background: selected
           ? `linear-gradient(135deg, ${typeColors.backgroundBright}, ${typeColors.background})`
           : `linear-gradient(135deg, ${typeColors.backgroundLight}, ${typeColors.backgroundLight})`,
-        borderColor: selected ? typeColors.background : isHighlighted ? typeColors.background : typeColors.borderColor,
+        borderColor: selected
+          ? typeColors.background
+          : isHighlighted
+            ? typeColors.background
+            : typeColors.borderColor,
         borderRadius: '4px',
         borderWidth: selected ? '3px' : isHighlighted ? '2px' : '1px',
         borderLeftWidth: '4px',

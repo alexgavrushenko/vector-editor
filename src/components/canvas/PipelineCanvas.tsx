@@ -66,21 +66,22 @@ export const PipelineCanvas: React.FC = () => {
     reactFlowInstance.current = instance;
   }, []);
 
-  const onSelectionChange = useCallback((params: OnSelectionChangeParams) => {
-    const selectedNodes = params.nodes;
-    
-    if (selectedNodes.length === 1) {
-      // When a single node is selected, find the corresponding component and select it
-      const selectedNode = selectedNodes[0];
-      const component = components.find(c => c.id === selectedNode.id);
-      if (component) {
-        selectComponent(component);
+  const onSelectionChange = useCallback(
+    (params: OnSelectionChangeParams) => {
+      const selectedNodes = params.nodes;
+
+      if (selectedNodes.length === 1) {
+        const selectedNode = selectedNodes[0];
+        const component = components.find(c => c.id === selectedNode.id);
+        if (component) {
+          selectComponent(component);
+        }
+      } else {
+        selectComponent(null);
       }
-    } else {
-      // When no nodes or multiple nodes are selected, clear selection
-      selectComponent(null);
-    }
-  }, [components, selectComponent]);
+    },
+    [components, selectComponent]
+  );
 
   const onDragOver = useCallback((event: React.DragEvent) => {
     event.preventDefault();

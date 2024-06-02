@@ -58,7 +58,7 @@ interface PipelineState {
   duplicateComponent: (componentId: string) => VectorComponent;
   selectComponent: (component: VectorComponent | null) => void;
   setHighlightedNodes: (nodeIds: Set<string>) => void;
-  getConnectedNodes: (componentId: string) => { inputs: string[], outputs: string[] };
+  getConnectedNodes: (componentId: string) => { inputs: string[]; outputs: string[] };
 
   startDuplication: (componentId: string) => void;
   updateDuplicatePosition: (position: { x: number; y: number }) => void;
@@ -428,7 +428,6 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
       };
     });
 
-    // Update highlighting based on the selected component
     let highlightedNodes = new Set<string>();
     if (component) {
       const connectedNodes = get().getConnectedNodes(component.id);
@@ -453,11 +452,9 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
 
     connections.forEach(connection => {
       if (connection.target === componentId) {
-        // This connection feeds into the selected component
         inputs.push(connection.source);
       }
       if (connection.source === componentId) {
-        // This connection outputs from the selected component
         outputs.push(connection.target);
       }
     });
