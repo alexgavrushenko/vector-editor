@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { MainLayout } from './components/layout/MainLayout';
 import { usePipelineStore } from './stores/pipelineStore';
 import { parseVectorToml, generateVectorToml } from './utils/tomlParser';
+import { loadPipelineFromStorage, hasPipelineInStorage } from './utils/localStorage';
 
 function App() {
   const {
@@ -14,6 +15,39 @@ function App() {
     applyAutoLayout,
   } = usePipelineStore();
   const [importError, setImportError] = useState<string | null>(null);
+  const [isLoadingFromStorage, setIsLoadingFromStorage] = useState(true);
+
+  useEffect(() => {
+    const loadFromStorage = async () => {
+      try {
+        if (hasPipelineInStorage()) {
+          const pipeline = await loadPipelineFromStorage();
+          if (pipeline) {
+            loadPipeline(pipeline);
+            if (autoLayout) {
+              setTimeout(() => applyAutoLayout(), 200);
+            }
+          }
+        }
+      } catch (error) {
+      } finally {
+        setIsLoadingFromStorage(false);
+      }
+    };
+
+    loadFromStorage();
+  }, [loadPipeline, autoLayout, applyAutoLayout]);
+
+  if (isLoadingFromStorage) {
+    return (
+      <div className="h-screen flex items-center justify-center vscode-bg">
+        <div className="text-center">
+          <div className="text-lg text-primary mb-2">Vector Pipeline Editor</div>
+          <div className="text-sm text-secondary">Loading saved pipeline...</div>
+        </div>
+      </div>
+    );
+  }
 
   const handleImportToml = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];

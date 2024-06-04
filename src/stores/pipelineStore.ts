@@ -18,6 +18,7 @@ import {
   MarkerType,
 } from 'reactflow';
 import { groupComponents } from '../utils/groupUtils';
+import { savePipelineToStorage, clearPipelineStorage } from '../utils/localStorage';
 
 interface DuplicateState {
   component: VectorComponent | null;
@@ -128,6 +129,13 @@ const convertGroupToNode = (group: VectorGroup): Node => ({
   draggable: true,
 });
 
+const saveToLocalStorage = (get: any) => {
+  try {
+    const pipeline = get().exportPipeline();
+    savePipelineToStorage(pipeline).catch(error => {});
+  } catch (error) {}
+};
+
 export const usePipelineStore = create<PipelineState>((set, get) => ({
   nodes: [],
   edges: [],
@@ -147,7 +155,7 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
     position: { x: 0, y: 0 },
     componentId: null,
   },
-  autoLayout: false,
+  autoLayout: true,
 
   setNodes: nodes => set({ nodes }),
   setEdges: edges => set({ edges }),
@@ -155,6 +163,14 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
   onNodesChange: changes => {
     const { nodes, components, autoLayout } = get();
     const updatedNodes = applyNodeChanges(changes, nodes);
+
+    // Track if we have any position changes that are NOT during dragging
+    const hasCompletedPositionChanges = changes.some(
+      change => 
+        change.type === 'position' && 
+        change.dragging === false && // Only trigger on drag end, not during drag
+        components.some(comp => comp.id === change.id)
+    );
 
     const updatedComponents = components.map(component => {
       const node = updatedNodes.find(n => n.id === component.id);
@@ -166,12 +182,8 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
 
     set({ nodes: updatedNodes, components: updatedComponents });
 
-    if (
-      autoLayout &&
-      changes.some(
-        change => change.type === 'position' && components.some(comp => comp.id === change.id)
-      )
-    ) {
+    // Only apply auto-layout after drag is complete, not during dragging
+    if (autoLayout && hasCompletedPositionChanges) {
       setTimeout(() => get().applyAutoLayout(), 100);
     }
   },
@@ -218,6 +230,8 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
     if (autoLayout) {
       setTimeout(() => get().applyAutoLayout(), 100);
     }
+
+    setTimeout(() => saveToLocalStorage(get), 200);
   },
 
   addComponent: component => {
@@ -233,6 +247,8 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
     if (autoLayout) {
       setTimeout(() => get().applyAutoLayout(), 100);
     }
+
+    setTimeout(() => saveToLocalStorage(get), 200);
   },
 
   updateComponent: (id, updates) => {
@@ -251,6 +267,8 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
       components: updatedComponents,
       nodes: updatedNodes,
     });
+
+    setTimeout(() => saveToLocalStorage(get), 100);
   },
 
   deleteComponent: id => {
@@ -271,6 +289,8 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
     if (autoLayout) {
       setTimeout(() => get().applyAutoLayout(), 100);
     }
+
+    setTimeout(() => saveToLocalStorage(get), 200);
   },
 
   duplicateComponent: componentId => {
@@ -472,7 +492,7 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
   },
 
   applyAutoLayout: async () => {
-    const { components, connections, groups } = get();
+    const { components, connections, groups, nodes: currentNodes, selectedComponent } = get();
     if (components.length === 0) return;
 
     try {
@@ -525,10 +545,30 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
       const groupNodes = updatedGroups.map(convertGroupToNode);
       const allNodes = [...groupNodes, ...nodesWithParents];
 
+      // Preserve selection state from current nodes when possible
+      const nodesWithPreservedState = allNodes.map(newNode => {
+        const currentNode = currentNodes.find(n => n.id === newNode.id);
+        return {
+          ...newNode,
+          // Preserve React Flow internal state like selection
+          selected: currentNode?.selected || false,
+        };
+      });
+
+      // Update selectedComponent reference if it was moved during layout
+      let updatedSelectedComponent = selectedComponent;
+      if (selectedComponent) {
+        const updatedComp = updatedComponents.find(c => c.id === selectedComponent.id);
+        if (updatedComp) {
+          updatedSelectedComponent = updatedComp;
+        }
+      }
+
       set({
         components: updatedComponents,
         groups: updatedGroups,
-        nodes: allNodes,
+        nodes: nodesWithPreservedState,
+        selectedComponent: updatedSelectedComponent,
       });
     } catch (error) {}
   },
@@ -621,6 +661,8 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
       selectedComponent: null,
       highlightedNodes: new Set<string>(),
     });
+
+    clearPipelineStorage();
   },
 
   getComponentGridPosition: (componentId: string) => {
