@@ -26,7 +26,7 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({
   isRightPanelOpen,
   onToggleRightPanel,
 }) => {
-  const { components, connections, applyAutoLayout } = usePipelineStore();
+  const { components, connections } = usePipelineStore();
 
   return (
     <div className="h-10 border-b border-primary vscode-titlebar flex items-center justify-between px-4">

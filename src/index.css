@@ -327,6 +327,16 @@ body {
   stroke-width: 3;
 }
 
+/* Highlighted edges (connected to selected node) should appear on top */
+.react-flow__edge.highlighted {
+  z-index: 1000 !important;
+}
+
+.react-flow__edge.highlighted .react-flow__edge-path {
+  stroke-width: 3;
+  filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.3));
+}
+
 /* React Flow Controls */
 .react-flow__controls {
   box-shadow: none;

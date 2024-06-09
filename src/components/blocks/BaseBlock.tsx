@@ -24,6 +24,8 @@ export const BaseBlock: React.FC<BaseBlockProps> = ({ data, selected }) => {
     openContextMenu,
     closeContextMenu,
     highlightedNodes,
+    getOutgoingConnectionsByDepth,
+    getIncomingConnectionsByDepth,
   } = usePipelineStore();
   const { component } = data;
 
@@ -116,6 +118,12 @@ export const BaseBlock: React.FC<BaseBlockProps> = ({ data, selected }) => {
   const typeColors = getTypeColor(component.type);
   const isHighlighted = highlightedNodes.has(component.id);
 
+  const outgoingConnectionsByDepth = getOutgoingConnectionsByDepth(component.id);
+  const hasMultipleOutputs = outgoingConnectionsByDepth.length > 1;
+
+  const incomingConnectionsByDepth = getIncomingConnectionsByDepth(component.id);
+  const hasMultipleInputs = incomingConnectionsByDepth.length > 1;
+
   return (
     <div
       className={`
@@ -142,27 +150,32 @@ export const BaseBlock: React.FC<BaseBlockProps> = ({ data, selected }) => {
       onClick={handleClick}
       onContextMenu={handleRightClick}
     >
-      {/* Input handles - multiple ports for components with multiple inputs */}
+      {/* Input handles - depth-based positioning for multiple inputs */}
       {component.type !== 'source' && (
         <>
-          {component.inputs && component.inputs.length > 1 ? (
-            component.inputs.map((input, index) => (
-              <Handle
-                key={`input-${index}`}
-                type="target"
-                position={Position.Left}
-                id={`input-${index}`}
-                className="w-2 h-2"
-                style={{
-                  top: 15 + index * 10,
-                  left: -4,
-                  background: 'var(--vscode-border-light)',
-                  border: '1px solid var(--vscode-border)',
-                  borderRadius: '2px',
-                }}
-                title={`Input: ${input}`}
-              />
-            ))
+          {hasMultipleInputs ? (
+            incomingConnectionsByDepth.map(({ connection, depthDifference }, index) => {
+              const reverseIndex = incomingConnectionsByDepth.length - 1 - index;
+              const topPosition = 15 + reverseIndex * 12;
+
+              return (
+                <Handle
+                  key={`input-${connection.source}`}
+                  type="target"
+                  position={Position.Left}
+                  id={`input-${connection.source}-${component.id}`}
+                  className="w-2 h-2"
+                  style={{
+                    top: topPosition,
+                    left: -4,
+                    background: 'var(--vscode-border-light)',
+                    border: '1px solid var(--vscode-border)',
+                    borderRadius: '2px',
+                  }}
+                  title={`From: ${connection.source} (depth +${depthDifference})`}
+                />
+              );
+            })
           ) : (
             <Handle
               type="target"
@@ -223,18 +236,44 @@ export const BaseBlock: React.FC<BaseBlockProps> = ({ data, selected }) => {
         </>
       )}
 
-      {/* Output handle for non-route components */}
+      {/* Output handles for non-route components */}
       {component.type !== 'sink' && !isRouteTransform && (
-        <Handle
-          type="source"
-          position={Position.Right}
-          className="w-3 h-3"
-          style={{
-            background: typeColors.background,
-            border: '1px solid var(--vscode-border)',
-            borderRadius: '2px',
-          }}
-        />
+        <>
+          {hasMultipleOutputs ? (
+            outgoingConnectionsByDepth.map(({ connection, depthDifference }, index) => {
+              const topPosition = 15 + index * 12;
+
+              return (
+                <Handle
+                  key={`output-${connection.target}`}
+                  type="source"
+                  position={Position.Right}
+                  id={`output-${component.id}-${connection.target}`}
+                  className="w-2 h-2"
+                  style={{
+                    top: topPosition,
+                    right: -4,
+                    background: typeColors.background,
+                    border: '1px solid var(--vscode-border)',
+                    borderRadius: '2px',
+                  }}
+                  title={`To: ${connection.target} (depth +${depthDifference})`}
+                />
+              );
+            })
+          ) : (
+            <Handle
+              type="source"
+              position={Position.Right}
+              className="w-3 h-3"
+              style={{
+                background: typeColors.background,
+                border: '1px solid var(--vscode-border)',
+                borderRadius: '2px',
+              }}
+            />
+          )}
+        </>
       )}
 
       {/* Special handles for transforms with reroute_dropped */}

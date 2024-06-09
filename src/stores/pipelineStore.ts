@@ -19,6 +19,7 @@ import {
 } from 'reactflow';
 import { groupComponents } from '../utils/groupUtils';
 import { savePipelineToStorage, clearPipelineStorage } from '../utils/localStorage';
+import { calculateGlobalDepths } from '../utils/depthBasedLayout';
 
 interface DuplicateState {
   component: VectorComponent | null;
@@ -42,7 +43,9 @@ interface PipelineState {
   global: GlobalConfig;
 
   selectedComponent: VectorComponent | null;
+  selectedConnection: VectorConnection | null;
   highlightedNodes: Set<string>;
+  highlightedEdges: Set<string>;
   duplicateState: DuplicateState;
   contextMenuState: ContextMenuState;
   autoLayout: boolean;
@@ -58,8 +61,21 @@ interface PipelineState {
   deleteComponent: (id: string) => void;
   duplicateComponent: (componentId: string) => VectorComponent;
   selectComponent: (component: VectorComponent | null) => void;
+  selectConnection: (connection: VectorConnection | null) => void;
   setHighlightedNodes: (nodeIds: Set<string>) => void;
+  setHighlightedEdges: (edgeIds: Set<string>) => void;
   getConnectedNodes: (componentId: string) => { inputs: string[]; outputs: string[] };
+  getConnectedEdges: (componentId: string) => string[];
+  getOutgoingConnectionsByDepth: (componentId: string) => Array<{
+    connection: VectorConnection;
+    depthDifference: number;
+    targetDepth: number;
+  }>;
+  getIncomingConnectionsByDepth: (componentId: string) => Array<{
+    connection: VectorConnection;
+    depthDifference: number;
+    sourceDepth: number;
+  }>;
 
   startDuplication: (componentId: string) => void;
   updateDuplicatePosition: (position: { x: number; y: number }) => void;
@@ -96,24 +112,30 @@ const convertComponentToNode = (component: VectorComponent): Node => ({
   },
 });
 
-const convertConnectionToEdge = (connection: VectorConnection): Edge => ({
-  id: connection.id,
-  source: connection.source,
-  target: connection.target,
-  sourceHandle: connection.sourceHandle,
-  targetHandle: connection.targetHandle,
-  type: 'smoothstep',
-  markerEnd: {
-    type: MarkerType.ArrowClosed,
-    width: 20,
-    height: 20,
-    color: '#ffffff',
-  },
-  style: {
-    strokeWidth: 2,
-    stroke: '#ffffff',
-  },
-});
+const convertConnectionToEdge = (connection: VectorConnection): Edge => {
+  const sourceHandle =
+    connection.sourceHandle || `output-${connection.source}-${connection.target}`;
+  const targetHandle = connection.targetHandle || `input-${connection.source}-${connection.target}`;
+
+  return {
+    id: connection.id,
+    source: connection.source,
+    target: connection.target,
+    sourceHandle,
+    targetHandle,
+    type: 'smoothstep',
+    markerEnd: {
+      type: MarkerType.ArrowClosed,
+      width: 20,
+      height: 20,
+      color: '#ffffff',
+    },
+    style: {
+      strokeWidth: 2,
+      stroke: '#ffffff',
+    },
+  };
+};
 
 const convertGroupToNode = (group: VectorGroup): Node => ({
   id: `group-${group.id}`,
@@ -132,8 +154,8 @@ const convertGroupToNode = (group: VectorGroup): Node => ({
 const saveToLocalStorage = (get: any) => {
   try {
     const pipeline = get().exportPipeline();
-    savePipelineToStorage(pipeline).catch(error => {});
-  } catch (error) {}
+    savePipelineToStorage(pipeline).catch(_error => {});
+  } catch (_error) {}
 };
 
 export const usePipelineStore = create<PipelineState>((set, get) => ({
@@ -144,7 +166,9 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
   groups: [],
   global: {},
   selectedComponent: null,
+  selectedConnection: null,
   highlightedNodes: new Set<string>(),
+  highlightedEdges: new Set<string>(),
   duplicateState: {
     component: null,
     isDragging: false,
@@ -164,10 +188,9 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
     const { nodes, components, autoLayout } = get();
     const updatedNodes = applyNodeChanges(changes, nodes);
 
-    // Track if we have any position changes that are NOT during dragging
     const hasCompletedPositionChanges = changes.some(
-      change => 
-        change.type === 'position' && 
+      change =>
+        change.type === 'position' &&
         change.dragging === false && // Only trigger on drag end, not during drag
         components.some(comp => comp.id === change.id)
     );
@@ -182,7 +205,6 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
 
     set({ nodes: updatedNodes, components: updatedComponents });
 
-    // Only apply auto-layout after drag is complete, not during dragging
     if (autoLayout && hasCompletedPositionChanges) {
       setTimeout(() => get().applyAutoLayout(), 100);
     }
@@ -217,8 +239,8 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
       id: newEdge.id,
       source: connection.source!,
       target: connection.target!,
-      sourceHandle: connection.sourceHandle || undefined,
-      targetHandle: connection.targetHandle || undefined,
+      sourceHandle: connection.sourceHandle || `output-${connection.source}-${connection.target}`,
+      targetHandle: connection.targetHandle || `input-${connection.source}-${connection.target}`,
     };
 
     const { connections } = get();
@@ -423,9 +445,11 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
 
     const updatedEdges = edges.map(edge => {
       let newColor = '#ffffff'; // Default white
+      let isConnectedToSelected = false;
 
       if (component) {
         if (edge.source === component.id || edge.target === component.id) {
+          isConnectedToSelected = true;
           const targetComponent = components.find(c => c.id === edge.target);
           if (targetComponent) {
             newColor = getComponentTypeColor(targetComponent);
@@ -435,6 +459,7 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
 
       return {
         ...edge,
+        className: isConnectedToSelected ? 'highlighted' : '',
         style: {
           strokeWidth: 2,
           stroke: newColor,
@@ -449,20 +474,89 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
     });
 
     let highlightedNodes = new Set<string>();
+    let highlightedEdges = new Set<string>();
     if (component) {
       const connectedNodes = get().getConnectedNodes(component.id);
       highlightedNodes = new Set([...connectedNodes.inputs, ...connectedNodes.outputs]);
+      const connectedEdgeIds = get().getConnectedEdges(component.id);
+      highlightedEdges = new Set(connectedEdgeIds);
     }
 
     set({
       selectedComponent: component,
+      selectedConnection: null, // Clear selected connection when selecting a component
       edges: updatedEdges,
       highlightedNodes,
+      highlightedEdges,
+    });
+  },
+
+  selectConnection: connection => {
+    const { edges, components } = get();
+
+    const getComponentTypeColor = (comp: VectorComponent) => {
+      switch (comp.type) {
+        case 'source':
+          return 'rgb(76, 175, 80)'; // Green
+        case 'transform':
+          return comp.subtype === 'route' ? 'rgb(156, 39, 176)' : 'rgb(255, 152, 0)'; // Purple for routes, Orange for transforms
+        case 'sink':
+          return 'rgb(33, 150, 243)'; // Blue
+        default:
+          return '#ffffff';
+      }
+    };
+
+    const updatedEdges = edges.map(edge => {
+      let newColor = '#ffffff'; // Default white
+      let isSelected = false;
+
+      if (connection && edge.id === connection.id) {
+        isSelected = true;
+        const targetComponent = components.find(c => c.id === edge.target);
+        if (targetComponent) {
+          newColor = getComponentTypeColor(targetComponent);
+        }
+      }
+
+      return {
+        ...edge,
+        className: isSelected ? 'selected' : '',
+        style: {
+          strokeWidth: isSelected ? 3 : 2,
+          stroke: newColor,
+        },
+        markerEnd: {
+          type: MarkerType.ArrowClosed,
+          width: 20,
+          height: 20,
+          color: newColor,
+        },
+      };
+    });
+
+    let highlightedNodes = new Set<string>();
+    let highlightedEdges = new Set<string>();
+    if (connection) {
+      highlightedNodes = new Set([connection.source, connection.target]);
+      highlightedEdges = new Set([connection.id]);
+    }
+
+    set({
+      selectedConnection: connection,
+      selectedComponent: null, // Clear selected component when selecting a connection
+      edges: updatedEdges,
+      highlightedNodes,
+      highlightedEdges,
     });
   },
 
   setHighlightedNodes: nodeIds => {
     set({ highlightedNodes: nodeIds });
+  },
+
+  setHighlightedEdges: edgeIds => {
+    set({ highlightedEdges: edgeIds });
   },
 
   getConnectedNodes: componentId => {
@@ -480,6 +574,65 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
     });
 
     return { inputs: [...new Set(inputs)], outputs: [...new Set(outputs)] };
+  },
+
+  getConnectedEdges: componentId => {
+    const { edges } = get();
+    const connectedEdgeIds: string[] = [];
+
+    edges.forEach(edge => {
+      if (edge.source === componentId || edge.target === componentId) {
+        connectedEdgeIds.push(edge.id);
+      }
+    });
+
+    return connectedEdgeIds;
+  },
+
+  getOutgoingConnectionsByDepth: componentId => {
+    const { connections, components, groups } = get();
+
+    const depths = calculateGlobalDepths(components, connections, groups);
+    const sourceDepth = depths.get(componentId) || 0;
+
+    const outgoingConnections = connections.filter(conn => conn.source === componentId);
+
+    const connectionsWithDepth = outgoingConnections.map(conn => {
+      const targetDepth = depths.get(conn.target) || 0;
+      const depthDiff = targetDepth - sourceDepth;
+      return {
+        connection: conn,
+        depthDifference: depthDiff,
+        targetDepth,
+      };
+    });
+
+    connectionsWithDepth.sort((a, b) => a.depthDifference - b.depthDifference);
+
+    return connectionsWithDepth;
+  },
+
+  getIncomingConnectionsByDepth: componentId => {
+    const { connections, components, groups } = get();
+
+    const depths = calculateGlobalDepths(components, connections, groups);
+    const targetDepth = depths.get(componentId) || 0;
+
+    const incomingConnections = connections.filter(conn => conn.target === componentId);
+
+    const connectionsWithDepth = incomingConnections.map(conn => {
+      const sourceDepth = depths.get(conn.source) || 0;
+      const depthDiff = targetDepth - sourceDepth;
+      return {
+        connection: conn,
+        depthDifference: depthDiff,
+        sourceDepth,
+      };
+    });
+
+    connectionsWithDepth.sort((a, b) => a.depthDifference - b.depthDifference);
+
+    return connectionsWithDepth;
   },
 
   setGlobalConfig: config => set({ global: config }),
@@ -545,17 +698,14 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
       const groupNodes = updatedGroups.map(convertGroupToNode);
       const allNodes = [...groupNodes, ...nodesWithParents];
 
-      // Preserve selection state from current nodes when possible
       const nodesWithPreservedState = allNodes.map(newNode => {
         const currentNode = currentNodes.find(n => n.id === newNode.id);
         return {
           ...newNode,
-          // Preserve React Flow internal state like selection
           selected: currentNode?.selected || false,
         };
       });
 
-      // Update selectedComponent reference if it was moved during layout
       let updatedSelectedComponent = selectedComponent;
       if (selectedComponent) {
         const updatedComp = updatedComponents.find(c => c.id === selectedComponent.id);
@@ -604,25 +754,11 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
     });
 
     const connectionsWithHandles = pipeline.connections.map(connection => {
-      const targetComponent = pipeline.components.find(c => c.id === connection.target);
-      if (targetComponent && targetComponent.inputs && targetComponent.inputs.length > 1) {
-        const inputIndex = targetComponent.inputs.findIndex(input => {
-          if (input.includes('.')) {
-            const [sourceId, sourceHandle] = input.split('.');
-            return sourceId === connection.source && sourceHandle === connection.sourceHandle;
-          }
-
-          return input === connection.source;
-        });
-
-        if (inputIndex >= 0) {
-          return {
-            ...connection,
-            targetHandle: `input-${inputIndex}`,
-          };
-        }
-      }
-      return connection;
+      return {
+        ...connection,
+        sourceHandle: connection.sourceHandle || `output-${connection.source}-${connection.target}`,
+        targetHandle: connection.targetHandle || `input-${connection.source}-${connection.target}`,
+      };
     });
 
     const edges = connectionsWithHandles.map(convertConnectionToEdge);
@@ -637,7 +773,10 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
       edges,
       selectedComponent: null,
       highlightedNodes: new Set<string>(),
+      highlightedEdges: new Set<string>(),
     });
+
+    setTimeout(() => saveToLocalStorage(get), 100);
   },
 
   exportPipeline: () => {
@@ -660,6 +799,7 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
       global: {},
       selectedComponent: null,
       highlightedNodes: new Set<string>(),
+      highlightedEdges: new Set<string>(),
     });
 
     clearPipelineStorage();
